@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TD Audio Designer</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#14171b">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="TD Audio">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>/*
+VOICE: clinical production-office tool, quiet and dense, numbers first.
+IDEA: a systems engineer's rack-side clipboard: drawings on the left, the schedule beside them.
+PICTURE: live scaled plan + side elevation that redraw as inputs change.
+COLOUR and TYPE: charcoal/slate ground, spec system colours, red/amber/green status; Inter Tight + Inter + JetBrains Mono numerals.
+LAYOUT: collapsible left nav, working area, contextual properties panel; stacks below 900px.
+*/
+body{--bg:#14171b;--pan:#1c2025;--pan2:#232930;--line:#313941;--ink:#e7ebef;--mut:#8f9aa5;--hi:#ffffff;--field:#12151a;
+--main:#3b82f6;--sub:#a855f7;--ff:#22c55e;--out:#f97316;--dly:#06b6d4;--rig:#eab308;--elec:#ef4444;--sig:#14b8a6;--aud:#9ca3af;
+--crit:#ef4444;--warn:#f59e0b;--ok:#22c55e;color-scheme:dark}
+body[data-mode=light]{--bg:#e9edf1;--pan:#ffffff;--pan2:#f4f6f8;--line:#d0d7de;--ink:#161a1f;--mut:#5a6570;--hi:#000;--field:#fff;--aud:#6b7280;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Inter Tight',Inter,sans-serif;margin:0;line-height:1.15}
+h1{font-size:17px;font-weight:700}h2{font-size:20px;font-weight:600;margin-bottom:4px}h3{font-size:15px;font-weight:600;margin:0 0 8px}
+.num,td.n,.card b{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:var(--pan2);border:1px solid var(--line);border-radius:6px;padding:7px 11px;cursor:pointer;min-height:34px}
+button:hover{border-color:var(--main)}button.pri{background:var(--main);border-color:var(--main);color:#fff}
+button.sm{padding:3px 8px;min-height:28px;font-size:12px}button.danger{color:var(--crit)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--main);outline-offset:1px}
+input,select,textarea{background:var(--field);border:1px solid var(--line);border-radius:5px;padding:6px 8px;min-height:34px;width:100%}
+input[type=checkbox]{width:18px;min-height:18px;accent-color:var(--main)}
+textarea{font-family:'JetBrains Mono',monospace;font-size:12px;min-height:220px}
+#top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--pan);border-bottom:1px solid var(--line);flex-wrap:wrap}
+#top .proj{display:flex;flex-direction:column;flex:1 1 200px}#top .proj small{color:var(--mut)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}.seg button{border:0;border-radius:0;min-height:30px}.seg button.on{background:var(--main);color:#fff}
+#shell{display:grid;grid-template-columns:220px minmax(0,1fr) 310px;min-height:calc(100vh - 52px)}
+#shell.nonav{grid-template-columns:44px minmax(0,1fr) 310px}#shell.noprops{grid-template-columns:220px minmax(0,1fr)}#shell.nonav.noprops{grid-template-columns:44px minmax(0,1fr)}
+nav{background:var(--pan);border-right:1px solid var(--line);padding:8px 6px;position:sticky;top:52px;height:calc(100vh - 52px);overflow:auto}
+nav a{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:5px;color:var(--ink);text-decoration:none;font-size:13px;white-space:nowrap}
+nav a:hover{background:var(--pan2)}nav a.on{background:var(--pan2);box-shadow:inset 3px 0 var(--main)}
+nav a i{font-style:normal;font-size:10px;color:var(--mut);margin-left:auto}nav a .k{width:18px;text-align:right;color:var(--mut);font-family:'JetBrains Mono',monospace;font-size:11px}
+#shell.nonav nav a span,#shell.nonav nav a i{display:none}
+main{padding:16px 18px 60px}
+aside{background:var(--pan);border-left:1px solid var(--line);padding:14px;position:sticky;top:52px;height:calc(100vh - 52px);overflow:auto}
+.sub{color:var(--mut);margin:0 0 14px;max-width:80ch}
+.panel{background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 12px}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}
+.f.row{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:13px}
+.inp{display:flex;align-items:center;gap:6px}.inp i{font-style:normal;color:var(--mut);font-size:12px;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.card{background:var(--pan2);border:1px solid var(--line);border-radius:7px;padding:9px 11px}
+.card span{display:block;font-size:11px;color:var(--mut)}.card b{display:block;font-size:19px;color:var(--hi);margin-top:2px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card small{color:var(--mut);font-size:11px}
+.card.crit{border-color:var(--crit)}.card.warn{border-color:var(--warn)}.card.okc{border-color:var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11px;color:var(--mut);font-weight:600;background:var(--pan2);position:sticky;top:0}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--pan2)}tr.sel td{background:color-mix(in srgb,var(--main) 14%,transparent)}
+.scroll{overflow-x:auto}
+.tag{display:inline-block;font-size:10px;font-weight:600;padding:1px 6px;border-radius:9px;border:1px solid;white-space:nowrap;vertical-align:1px;margin-left:4px;font-family:Inter,sans-serif}
+.t-mv{color:var(--ok)}.t-us{color:#60a5fa}.t-calc{color:var(--sig)}.t-est{color:var(--warn)}.t-miss{color:var(--crit)}.t-val{color:var(--warn)}.t-ref{color:var(--warn)}
+.iss{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}.iss:last-child{border:0}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;margin-top:5px}.dot.crit{background:var(--crit)}.dot.warn{background:var(--warn)}.dot.ok{background:var(--ok)}
+.iss b{color:var(--mut);font-weight:600;white-space:nowrap}
+.draw{position:relative;background:var(--field);border:1px solid var(--line);border-radius:8px;height:460px;overflow:hidden;touch-action:none;resize:vertical}
+.draw.short{height:320px}
+.draw>svg{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+.dtools{position:absolute;right:8px;top:8px;display:flex;gap:4px;z-index:2}.dtools button{min-height:28px;padding:2px 9px;background:var(--pan)}
+.dlabel{position:absolute;left:10px;top:8px;font-size:12px;color:var(--mut);z-index:2;background:color-mix(in srgb,var(--field) 80%,transparent);padding:2px 6px;border-radius:4px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mut);margin:8px 2px}.legend span{display:inline-flex;align-items:center;gap:5px}.legend i{width:12px;height:12px;border-radius:2px;display:inline-block}
+.layers{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;margin:6px 0}.layers label{display:inline-flex;gap:5px;align-items:center}
+details.calc{border:1px solid var(--line);border-radius:7px;padding:8px 12px;margin:10px 0;background:var(--pan2)}
+details.calc summary{cursor:pointer;font-weight:600;font-size:13px}details.calc dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 12px;font-size:12px;margin:10px 0 2px}details.calc dt{color:var(--mut)}details.calc dd{margin:0}
+.note{font-size:12px;color:var(--mut);border-left:3px solid var(--warn);padding:4px 10px;margin:8px 0;background:color-mix(in srgb,var(--warn) 7%,transparent)}
+.note.info{border-color:var(--main);background:color-mix(in srgb,var(--main) 7%,transparent)}
+.planned{border:1px dashed var(--line);border-radius:8px;padding:14px;margin-bottom:12px}
+.planned ul{margin:6px 0;padding-left:18px;color:var(--mut)}
+.bar{height:8px;background:var(--pan2);border-radius:4px;overflow:hidden;min-width:60px}.bar i{display:block;height:100%;background:var(--main)}
+.actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.zone{border:1px solid var(--line);border-radius:7px;padding:10px;margin-bottom:10px;background:var(--pan2)}.zone.sel{border-color:var(--main)}
+.zone header{display:flex;align-items:center;gap:8px;margin-bottom:8px}.zone header b{flex:1}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+#modal.on{display:flex}#modal .box{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:16px;width:min(760px,100%);max-height:90vh;overflow:auto}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--pan2);border:1px solid var(--line);padding:8px 14px;border-radius:7px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:60}
+#toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+.mobnav{display:none}
+@media(max-width:1100px){#shell,#shell.noprops{grid-template-columns:200px minmax(0,1fr)}#shell.nonav,#shell.nonav.noprops{grid-template-columns:44px minmax(0,1fr)}aside{grid-column:2;position:static;height:auto;border-left:0;border-top:1px solid var(--line)}}
+@media(max-width:760px){#shell,#shell.nonav,#shell.noprops,#shell.nonav.noprops{grid-template-columns:minmax(0,1fr)}nav{display:none;position:fixed;top:52px;left:0;z-index:30;width:240px;box-shadow:4px 0 20px rgba(0,0,0,.4)}#shell.mopen nav{display:block}#shell.nonav nav a span,#shell.nonav nav a i{display:inline}aside{grid-column:1}.mobnav{display:inline-flex}.navtog{display:none}.g2{grid-template-columns:minmax(0,1fr)}main{padding:12px}.draw{height:360px}details.calc dl{grid-template-columns:110px minmax(0,1fr)}input,select{font-size:16px}}
+@media print{nav,aside,#top .seg,#top button,.dtools{display:none}#shell{display:block}}
+</style></head>
+<body data-mode="dark">
+<header id="top"></header>
+<div id="shell"><nav aria-label="Sections"></nav><main id="main"></main><aside aria-label="Properties"></aside></div>
+<div id="modal" role="dialog" aria-modal="true"><div class="box"></div></div><div id="toast" role="status"></div>
+<script>/* TD Audio Designer — calculation core (UI-independent).
+   Internal units: metres, kilograms, degrees, °C, dB. Convert only for input/display. */
+(function (root) {
+'use strict';
+const FT = 0.3048, LB = 0.45359237, BANDS = [125, 250, 500, 1000, 2000, 4000];
+/* Air energy attenuation m (1/m), approx. 20 °C / 50 % RH. Humidity not modelled (assumption). */
+const AIR_M = [0.0001, 0.0003, 0.0006, 0.0010, 0.0024, 0.0068];
+const deg = r => r * 180 / Math.PI, rad = d => d * Math.PI / 180;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const isNum = v => typeof v === 'number' && isFinite(v);
+const sum = a => a.reduce((s, v) => s + v, 0);
+const uid = () => Math.random().toString(36).slice(2, 9);
+const wrap180 = a => ((a + 180) % 360 + 360) % 360 - 180;
+const ffloor = v => Math.floor(v + 1e-9);
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+const units = {
+  FT, LB,
+  len: (m, s) => s === 'imperial' ? m / FT : m, lenIn: (v, s) => s === 'imperial' ? v * FT : v,
+  wt: (kg, s) => s === 'imperial' ? kg / LB : kg, wtIn: (v, s) => s === 'imperial' ? v * LB : v,
+  temp: (c, s) => s === 'imperial' ? c * 9 / 5 + 32 : c, tempIn: (v, s) => s === 'imperial' ? (v - 32) * 5 / 9 : v,
+  area: (m2, s) => s === 'imperial' ? m2 / (FT * FT) : m2, vol: (m3, s) => s === 'imperial' ? m3 / FT ** 3 : m3,
+  lu: s => s === 'imperial' ? 'ft' : 'm', wu: s => s === 'imperial' ? 'lb' : 'kg', tu: s => s === 'imperial' ? '°F' : '°C',
+  au: s => s === 'imperial' ? 'sq ft' : 'm²', vu: s => s === 'imperial' ? 'cu ft' : 'm³'
+};
+const speedOfSound = tC => 331.3 * Math.sqrt(1 + tC / 273.15);
+
+/* Typical published absorption coefficients (generic textbook-style values, editable). */
+const MATERIALS = {
+  floor: { concrete: ['Concrete', [.01, .01, .02, .02, .02, .03]], carpet: ['Carpet (on concrete)', [.02, .06, .14, .37, .60, .65]], carpetPad: ['Carpet with padding', [.08, .24, .57, .69, .71, .73]], hardwood: ['Hardwood', [.15, .11, .10, .07, .06, .07]], tile: ['Tile', [.01, .01, .01, .01, .02, .02]], vinyl: ['Vinyl', [.02, .03, .03, .03, .03, .02]], raised: ['Raised flooring', [.40, .30, .20, .17, .15, .10]], grass: ['Grass', [.11, .26, .60, .69, .92, .99]], asphalt: ['Asphalt', [.02, .02, .03, .03, .03, .03]], custom: ['Custom', [.05, .05, .05, .05, .05, .05]] },
+  wall: { concrete: ['Concrete', [.01, .01, .02, .02, .02, .03]], block: ['Concrete block (unpainted)', [.36, .44, .31, .29, .39, .25]], drywall: ['Drywall on studs', [.29, .10, .05, .04, .07, .09]], glass: ['Glass', [.35, .25, .18, .12, .07, .04]], wood: ['Wood', [.15, .11, .10, .07, .06, .07]], brick: ['Brick', [.03, .03, .03, .04, .05, .07]], lightCurtain: ['Light theatrical curtain', [.03, .04, .11, .17, .24, .35]], heavyDrape: ['Heavy theatrical drape', [.14, .35, .55, .72, .70, .65]], panels: ['Acoustic panels', [.25, .60, .95, .99, .95, .90]], airwall: ['Movable airwalls', [.30, .20, .15, .10, .10, .10]], mixed: ['Mixed materials', [.10, .10, .12, .12, .12, .12]], open: ['Open space', [1, 1, 1, 1, 1, 1]], custom: ['Custom', [.05, .05, .05, .05, .05, .05]] },
+  ceiling: { concrete: ['Concrete', [.01, .01, .02, .02, .02, .03]], steel: ['Exposed steel structure', [.10, .10, .08, .08, .08, .08]], convention: ['Exposed convention hall ceiling', [.15, .15, .12, .10, .10, .10]], act: ['Acoustic ceiling tile', [.50, .60, .70, .75, .75, .70]], drywall: ['Drywall', [.29, .10, .05, .04, .07, .09]], wood: ['Wood', [.15, .11, .10, .07, .06, .07]], fabric: ['Fabric treatment', [.30, .45, .60, .70, .70, .70]], open: ['Open air', [1, 1, 1, 1, 1, 1]], custom: ['Custom', [.05, .05, .05, .05, .05, .05]] },
+  audience: { occupied: ['Audience in seats (occupied)', [.60, .74, .88, .96, .93, .85]], upholstered: ['Upholstered seats, empty', [.49, .66, .80, .88, .82, .70]], hard: ['Hard seats, empty', [.15, .19, .22, .39, .38, .30]], standing: ['Standing audience (per floor area)', [.25, .45, .65, .80, .85, .85]] }
+};
+function defaultMaterials() {
+  const o = {};
+  for (const g in MATERIALS) { o[g] = {}; for (const k in MATERIALS[g]) o[g][k] = { n: MATERIALS[g][k][0], a: MATERIALS[g][k][1].slice() }; }
+  return o;
+}
+
+/* Event profiles: editable starting assumptions, not mandatory targets. peak = target peak SPL; head = extra headroom. */
+const PROFILES = {
+  speech: { n: 'Corporate speech', cont: 80, peak: 94, head: 6, w: 'A', fb: 6, ss: 6, low: 80, throwMax: 60 },
+  gs: { n: 'Corporate general session', cont: 85, peak: 100, head: 6, w: 'A', fb: 6, ss: 6, low: 45, throwMax: 70 },
+  awards: { n: 'Awards show', cont: 88, peak: 103, head: 6, w: 'A', fb: 6, ss: 6, low: 40, throwMax: 70 },
+  gala: { n: 'Gala', cont: 85, peak: 100, head: 6, w: 'A', fb: 6, ss: 6, low: 45, throwMax: 60 },
+  launch: { n: 'Product launch', cont: 90, peak: 106, head: 6, w: 'A', fb: 6, ss: 6, low: 35, throwMax: 70 },
+  conf: { n: 'Conference', cont: 80, peak: 94, head: 6, w: 'A', fb: 6, ss: 6, low: 80, throwMax: 50 },
+  band: { n: 'Live band', cont: 96, peak: 112, head: 6, w: 'C', fb: 6, ss: 6, low: 35, throwMax: 80 },
+  concert: { n: 'Concert', cont: 100, peak: 118, head: 6, w: 'C', fb: 6, ss: 6, low: 30, throwMax: 100 },
+  sport: { n: 'Sporting event', cont: 92, peak: 108, head: 6, w: 'A', fb: 8, ss: 8, low: 45, throwMax: 120 },
+  outdoor: { n: 'Outdoor event', cont: 95, peak: 110, head: 6, w: 'C', fb: 8, ss: 8, low: 35, throwMax: 100 },
+  custom: { n: 'Custom', cont: 85, peak: 100, head: 6, w: 'A', fb: 6, ss: 6, low: 45, throwMax: 70 }
+};
+
+/* Seating models. Row/seat in metres; dens = m² per person. Defaults are editable per zone. */
+const SEATING = {
+  theater: { n: 'Theater', rows: true, row: 0.9144, seat: 0.508 }, classroom: { n: 'Classroom', rows: true, row: 1.2192, seat: 0.762 },
+  arena: { n: 'Arena', rows: true, row: 0.8382, seat: 0.508 }, tiered: { n: 'Tiered', rows: true, row: 0.9144, seat: 0.508 },
+  banquet: { n: 'Banquet', rows: false, dens: 1.16 }, cabaret: { n: 'Cabaret', rows: false, dens: 0.93 },
+  standing: { n: 'Standing', rows: false, dens: 0.65, standing: true }, custom: { n: 'Custom', rows: false, dens: 0.75 }
+};
+
+/* ---------- Equipment library ----------
+   Values marked verification:'reference' are commonly published figures entered from general reference and
+   NOT checked against a current manufacturer spec sheet. null = Missing Data. Never treated as Manufacturer Verified. */
+const FIELDS = ['w', 'h', 'd', 'weight', 'hCov', 'vCov', 'maxSpl', 'freqLow', 'freqHigh', 'splayMin', 'splayMax', 'maxPerArray', 'frameWeight', 'impedance', 'cabsPerChannel', 'currentTypical', 'currentMax', 'cabsPerCase', 'caseW', 'caseH', 'caseD', 'caseEmptyWt'];
+function rec(m, model, family, cat, o) {
+  const r = { id: slug(m + '-' + model), manufacturer: m, model, family, category: cat, status: 'unknown', power: null, arrayType: null, hCovOptions: null, splayAngles: null, splMethod: null, frameModel: null, voltage: null, powerConnector: null, signal: null, caseType: null, docUrl: null, docRev: null, verification: 'missing', notes: '' };
+  FIELDS.forEach(f => r[f] = null);
+  return Object.assign(r, o || {});
+}
+function defaultLibrary() {
+  const LA = 'L-Acoustics', J = 'JBL Professional', M = 'Meyer Sound', ref = 'reference';
+  const L = [];
+  // L-Acoustics line arrays
+  L.push(rec(LA, 'K2', 'K series', 'line-array', { arrayType: 'variable', power: 'passive', status: 'current', w: 1.34, h: 0.357, d: 0.55, weight: 56, hCov: 110, hCovOptions: [70, 90, 110], maxSpl: 147, splMethod: 'Peak, manufacturer method (verify)', freqLow: 35, freqHigh: 20000, splayMin: 0, splayMax: 10, splayAngles: [0, 0.25, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10], verification: ref, notes: 'Reference values entered from general published data. Verify every field against the current L-Acoustics spec sheet. Fly frame, max cabinets per array and amplification ratios not entered.' }));
+  L.push(rec(LA, 'K1', 'K series', 'line-array', { arrayType: 'variable', power: 'passive', weight: 106, hCov: 90, splayMin: 0, splayMax: 5, verification: ref, notes: 'Partial reference data. Cabinet height missing — cannot be used for geometry until entered.' }));
+  L.push(rec(LA, 'K3', 'K series', 'line-array', { arrayType: 'variable', power: 'passive' }));
+  L.push(rec(LA, 'KARA II', 'KARA', 'line-array', { arrayType: 'variable', power: 'passive', status: 'current', w: 0.73, h: 0.25, d: 0.483, weight: 26, hCov: 110, hCovOptions: [70, 90, 110], maxSpl: 142, splMethod: 'Peak, manufacturer method (verify)', freqLow: 55, freqHigh: 20000, splayMin: 0, splayMax: 10, splayAngles: [0, 1, 2, 3, 4, 5, 7.5, 10], verification: ref, notes: 'Reference values entered from general published data. Verify against current L-Acoustics spec sheet. Fly frame and max cabinets per array not entered.' }));
+  L.push(rec(LA, 'KARA', 'KARA', 'line-array', { arrayType: 'variable', power: 'passive', status: 'legacy' }));
+  L.push(rec(LA, 'KIVA II', 'KIVA', 'line-array', { arrayType: 'variable', power: 'passive', weight: 14, hCov: 100, splayMin: 0, splayMax: 15, verification: ref, notes: 'Partial reference data. Cabinet height missing.' }));
+  L.push(rec(LA, 'KIVA', 'KIVA', 'line-array', { arrayType: 'variable', power: 'passive', status: 'legacy' }));
+  L.push(rec(LA, 'A10', 'A series', 'line-array', { arrayType: 'constant', power: 'passive' }));
+  L.push(rec(LA, 'A15', 'A series', 'line-array', { arrayType: 'constant', power: 'passive' }));
+  ['SB15m', 'SB18', 'SB28', 'KS21'].forEach(m => L.push(rec(LA, m, 'Subwoofer', 'subwoofer', { power: 'passive' })));
+  L.push(rec(LA, 'KS28', 'Subwoofer', 'subwoofer', { power: 'passive', w: 1.34, h: 0.55, d: 0.70, weight: 79, freqLow: 25, verification: ref, notes: 'Reference dimensions/weight only. Verify.' }));
+  ['5XT', 'X4i', 'X8', 'X12', 'X15 HiQ'].forEach(m => L.push(rec(LA, m, 'X series', 'point-source', { power: 'passive' })));
+  ['LA4', 'LA8'].forEach(m => L.push(rec(LA, m, 'Amplified controller', 'amplifier', { status: 'legacy' })));
+  ['LA4X', 'LA12X', 'LA7.16'].forEach(m => L.push(rec(LA, m, 'Amplified controller', 'amplifier')));
+  L.push(rec(LA, 'P1', 'Processor', 'processor'));
+  // JBL
+  ['VRX928LA', 'VRX932LA', 'VRX932LA-1'].forEach(m => L.push(rec(J, m, 'VRX', 'line-array', { arrayType: 'constant' })));
+  L.push(rec(J, 'VTX A12', 'VTX A', 'line-array', { arrayType: 'variable', power: 'passive', hCov: 90, verification: ref, notes: 'Only horizontal coverage entered (reference). All other data missing.' }));
+  ['VTX A6', 'VTX A8', 'VTX V20', 'VTX V25', 'VTX V25-II'].forEach(m => L.push(rec(J, m, m.startsWith('VTX A') ? 'VTX A' : 'VTX V', 'line-array', { arrayType: 'variable', power: 'passive' })));
+  ['VRX918S', 'VTX B15', 'VTX B18', 'VTX B28', 'VTX G28', 'VTX S28'].forEach(m => L.push(rec(J, m, 'Subwoofer', 'subwoofer')));
+  ['AC Series (model TBD)', 'SRX Series (model TBD)', 'VRX point-source (model TBD)'].forEach(m => L.push(rec(J, m, 'Fill', 'point-source')));
+  ['Crown I-Tech (model TBD)'].forEach(m => L.push(rec(J, m, 'Amplifier', 'amplifier')));
+  // Meyer Sound (self-powered)
+  L.push(rec(M, 'LEOPARD', 'LEO family', 'line-array', { arrayType: 'variable', power: 'self-powered', hCov: 110, verification: ref, notes: 'Only horizontal coverage entered (reference). All other data missing.' }));
+  ['MINA', 'LINA', 'LYON', 'LEO', 'PANTHER', 'MICA', "M'elodie", 'MILO'].forEach(m => L.push(rec(M, m, 'Line array', 'line-array', { arrayType: 'variable', power: 'self-powered', status: ['MICA', "M'elodie", 'MILO', 'MINA'].includes(m) ? 'legacy' : 'unknown' })));
+  ['750-LFC', '900-LFC', '1100-LFC', '2100-LFC', '700-HP'].forEach(m => L.push(rec(M, m, 'Subwoofer', 'subwoofer', { power: 'self-powered' })));
+  ['UPJunior', 'UPA-1P', 'ULTRA-X20', 'ULTRA-X40', 'ULTRA-X80'].forEach(m => L.push(rec(M, m, 'Point source', 'point-source', { power: 'self-powered' })));
+  ['GALAXY 408', 'GALAXY 816', 'GALAXY 816-AES3'].forEach(m => L.push(rec(M, m, 'Processor', 'processor')));
+  return L;
+}
+const GEOMETRY_FIELDS = ['h', 'hCov', 'splayMax'];
+function missingFor(cab, fields) { return fields.filter(f => !isNum(cab[f])); }
+function usableLineArray(c) { return c.category === 'line-array' && missingFor(c, GEOMETRY_FIELDS).length === 0; }
+
+/* ---------- Room & audience ---------- */
+function roomGeo(p) {
+  const r = p.room, long = r.stageLoc === 'long';
+  const depth = long ? r.width : r.length, across = long ? r.length : r.width;
+  return { depth, across, H: r.ceiling, V: r.length * r.width * r.ceiling, floor: r.length * r.width };
+}
+function zoneCapacity(z) {
+  if (z.excluded) return 0;
+  if (isNum(z.capOverride) && z.capOverride > 0) return Math.round(z.capOverride);
+  const S = SEATING[z.type] || SEATING.custom;
+  if (S.rows) {
+    const rows = Math.max(0, ffloor(z.d / (z.rowSp || S.row)));
+    const seats = Math.max(0, ffloor((z.w - (z.aisle || 0)) / (z.seatSp || S.seat)));
+    return rows * seats;
+  }
+  return Math.max(0, ffloor(z.w * z.d / (z.dens || S.dens)));
+}
+function zoneRows(z) { const S = SEATING[z.type] || SEATING.custom; if (!S.rows) return null; return { rows: Math.max(0, ffloor(z.d / (z.rowSp || S.row))), seats: Math.max(0, ffloor((z.w - (z.aisle || 0)) / (z.seatSp || S.seat))) }; }
+function listenZ(p, z, y) {
+  const standing = z.standing || (SEATING[z.type] || {}).standing;
+  return (z.elev || 0) + Math.max(0, y - z.y) * Math.tan(rad(z.rake || 0)) + (standing ? p.audience.standH : p.audience.seatH);
+}
+function samplePoints(p, spacing) {
+  const pts = [];
+  for (const z of p.audience.zones) {
+    if (z.excluded || !(z.w > 0) || !(z.d > 0)) continue;
+    const nx = Math.max(1, Math.round(z.w / spacing)), ny = Math.max(1, Math.round(z.d / spacing));
+    const dx = z.w / nx, dy = z.d / ny;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+      const x = z.x + dx * (i + .5), y = z.y + dy * (j + .5);
+      pts.push({ x, y, z: listenZ(p, z, y), zone: z.id });
+    }
+  }
+  return pts;
+}
+
+/* ---------- Reverberation (Sabine / Eyring) ---------- */
+function reverb(p, opt) {
+  opt = opt || {};
+  const e = p.env, r = p.room, M = p.materials;
+  if (!e.indoor) return { applicable: false, note: 'Outdoor event: statistical reverberation time not applicable.' };
+  const L = r.length, W = r.width, H = r.ceiling, V = L * W * H, floorA = L * W;
+  const aud = Math.min(floorA, sum(p.audience.zones.filter(z => !z.excluded).map(z => z.w * z.d)));
+  const occ = clamp((e.occupancy ?? 100) / 100, 0, 1);
+  const anyStanding = p.audience.zones.some(z => !z.excluded && (SEATING[z.type] || {}).standing);
+  const empty = M.audience[anyStanding ? 'standing' : (e.seating === 'hard' ? 'hard' : 'upholstered')].a;
+  const full = M.audience[anyStanding ? 'standing' : 'occupied'].a;
+  const audA = BANDS.map((_, i) => anyStanding ? full[i] * occ + M.floor[e.floor].a[i] * (1 - occ) : full[i] * occ + empty[i] * (1 - occ));
+  const cf = clamp((e.curtainPct || 0) / 100, 0, 1), tf = clamp((e.treatPct || 0) / 100, 0, 1 - cf);
+  const wallA = key => BANDS.map((_, i) => (1 - cf - tf) * M.wall[key].a[i] + cf * M.wall.heavyDrape.a[i] + tf * M.wall.panels.a[i]);
+  const long = r.stageLoc === 'long';
+  const sW = long ? L : W, sD = long ? W : L; // stage wall length, side wall length
+  const surf = [
+    { n: 'Floor (outside audience)', S: Math.max(0, floorA - aud), a: M.floor[e.floor].a },
+    { n: 'Audience area', S: aud, a: audA },
+    { n: 'Ceiling', S: floorA, a: M.ceiling[e.ceiling].a },
+    { n: 'Stage wall', S: sW * H, a: wallA(e.walls.stage) },
+    { n: 'Rear wall', S: sW * H, a: wallA(e.walls.rear) },
+    { n: 'Left wall', S: sD * H, a: wallA(e.walls.left) },
+    { n: 'Right wall', S: sD * H, a: wallA(e.walls.right) }
+  ];
+  const S = sum(surf.map(s => s.S));
+  const air = opt.noAir ? [0, 0, 0, 0, 0, 0] : AIR_M;
+  const bands = BANDS.map((f, i) => {
+    const A = sum(surf.map(s => s.S * s.a[i])), ab = A / S;
+    const sab = 0.161 * V / (A + 4 * air[i] * V);
+    const eyr = ab >= 1 ? 0 : 0.161 * V / (-S * Math.log(1 - ab) + 4 * air[i] * V);
+    return { f, A, alpha: ab, sabine: sab, eyring: eyr };
+  });
+  const mid = (bands[2].eyring + bands[3].eyring) / 2, meanA = (bands[2].alpha + bands[3].alpha) / 2;
+  const flags = [];
+  if (mid > 2.0) flags.push({ s: 'crit', t: `Mid-band RT ≈ ${mid.toFixed(2)} s: highly reverberant. Expect speech clarity challenges; consider treatment, tighter pattern control and more distributed coverage.` });
+  else if (mid > 1.4) flags.push({ s: 'warn', t: `Mid-band RT ≈ ${mid.toFixed(2)} s: moderately reverberant for speech.` });
+  if (bands[0].eyring > mid * 1.6) flags.push({ s: 'warn', t: 'Low-frequency RT substantially exceeds mid-band (boomy room). Low-frequency control and subwoofer directivity deserve attention.' });
+  const parallel = ['left', 'right'].every(k => ['concrete', 'brick', 'glass', 'tile'].includes(e.walls[k]));
+  if (parallel) flags.push({ s: 'warn', t: 'Hard, parallel side walls: flutter echo and strong lateral reflections likely. Control horizontal coverage onto walls.' });
+  if (['concrete', 'glass', 'brick'].includes(e.walls.rear)) flags.push({ s: 'warn', t: 'Reflective rear wall: late reflections toward the stage possible.' });
+  return { applicable: true, V, S, surfaces: surf, bands, mid, method: meanA < 0.2 ? 'Sabine and Eyring agree closely (mean α < 0.2)' : 'Eyring preferred (mean α ≥ 0.2)', flags };
+}
+
+/* ---------- Array geometry ----------
+   Side-plane coordinates: u = horizontal distance toward audience from array hinge line, z = height AFF.
+   Tilt is downward angle of each cabinet axis (positive = down). Cabinets hinge at front edges. */
+function arrayGeom(cab, tilts, lock, trim) {
+  const h = cab.h, d = isNum(cab.d) ? cab.d : 0.5;
+  let P = { u: 0, z: 0 };
+  const boxes = [];
+  for (const t of tilts) {
+    const tr = rad(t), a = { u: Math.cos(tr), z: -Math.sin(tr) }, f = { u: -Math.sin(tr), z: -Math.cos(tr) };
+    const BF = { u: P.u + f.u * h, z: P.z + f.z * h };
+    const corners = [{ ...P }, BF, { u: BF.u - a.u * d, z: BF.z - a.z * d }, { u: P.u - a.u * d, z: P.z - a.z * d }];
+    boxes.push({ tilt: t, corners, center: { u: P.u + f.u * h / 2, z: P.z + f.z * h / 2 } });
+    P = BF;
+  }
+  const zs = boxes.flatMap(b => b.corners.map(c => c.z));
+  const maxZ = Math.max(...zs), minZ = Math.min(...zs);
+  const shift = lock === 'bottom' ? trim - minZ : trim - maxZ;
+  boxes.forEach(b => { b.corners.forEach(c => c.z += shift); b.center.z += shift; });
+  return { boxes, top: maxZ + shift, bottom: minZ + shift, length: maxZ - minZ };
+}
+function quantSplay(s, cab) {
+  const lo = isNum(cab.splayMin) ? cab.splayMin : 0, hi = cab.splayMax;
+  if (Array.isArray(cab.splayAngles) && cab.splayAngles.length) {
+    let best = cab.splayAngles[0];
+    for (const a of cab.splayAngles) if (Math.abs(a - s) < Math.abs(best - s)) best = a;
+    return { v: best, exceeds: s > hi + 0.05, listed: true };
+  }
+  return { v: clamp(Math.round(s * 4) / 4, lo, isNum(hi) ? hi : 90), exceeds: isNum(hi) && s > hi + 0.05, listed: false };
+}
+function solveArray(o) {
+  const { cab, n } = o;
+  const aimR = n === 1 ? [(o.near + o.far) / 2] : Array.from({ length: n }, (_, i) => o.far - i * (o.far - o.near) / (n - 1));
+  const zAt = r => o.far === o.near ? o.zNear : o.zNear + (o.zFar - o.zNear) * (r - o.near) / (o.far - o.near);
+  let tilts, raw = null, q;
+  if (o.manual) {
+    const sp = o.manual.splays || [];
+    q = Array.from({ length: n }, (_, i) => i === 0 ? 0 : (isNum(sp[i - 1]) ? sp[i - 1] : (sp.length ? sp[sp.length - 1] : 0)));
+    tilts = []; q.forEach((s, i) => tilts.push(i === 0 ? (o.manual.site || 0) : tilts[i - 1] + s));
+  } else {
+    tilts = Array(n).fill(0);
+    for (let it = 0; it < 10; it++) {
+      const g = arrayGeom(cab, tilts, o.lock, o.trim);
+      const rt = g.boxes.map((b, i) => deg(Math.atan2(b.center.z - zAt(aimR[i]), aimR[i] - b.center.u)));
+      raw = rt.map((t, i) => i ? Math.max(0, t - rt[i - 1]) : 0);
+      q = raw.map((s, i) => i ? quantSplay(s, cab).v : 0);
+      tilts = []; q.forEach((s, i) => tilts.push(i === 0 ? rt[0] : tilts[i - 1] + s));
+    }
+  }
+  const geom = arrayGeom(cab, tilts, o.lock, o.trim);
+  const exceeds = (raw || q).some((s, i) => i && isNum(cab.splayMax) && s > cab.splayMax + 0.05);
+  const listed = !o.manual || q.every((s, i) => !i || !Array.isArray(cab.splayAngles) || !cab.splayAngles.length || cab.splayAngles.includes(s));
+  return { n, tilts, splays: q, rawSplays: raw, aimR, aimZ: aimR.map(zAt), geom, top: geom.top, bottom: geom.bottom, exceeds, listed };
+}
+
+/* ---------- Coverage helpers ---------- */
+function boxXYZ(arr, b) { const a = rad(arr.az); return { x: arr.x + Math.sin(a) * b.center.u, y: arr.y + Math.cos(a) * b.center.u, z: b.center.z }; }
+function planAngle(arr, pt) { return deg(Math.atan2(pt.x - arr.x, pt.y - arr.y)); }
+function inWedge(arr, hCov, pt) { return Math.abs(wrap180(planAngle(arr, pt) - arr.az)) <= hCov / 2 + 1e-9; }
+function hdist(arr, pt) { return Math.hypot(pt.x - arr.x, pt.y - arr.y); }
+function inverseSquare(L1, dm) { return L1 - 20 * Math.log10(Math.max(dm, 0.5)); }
+/* Planning estimate: incoherent power sum of every cabinet of every array whose horizontal pattern contains the point,
+   each treated as on-axis point source at its published max SPL @1 m. Ignores vertical directivity, coherent coupling,
+   air absorption and room gain. NOT an acoustic prediction. */
+function splAt(pt, arrays) {
+  let e = 0, any = false;
+  for (const A of arrays) {
+    if (!A.sol || !isNum(A.cab.maxSpl) || !inWedge(A, A.hCov, pt)) continue;
+    for (const b of A.sol.geom.boxes) { const q = boxXYZ(A, b); e += 10 ** (inverseSquare(A.cab.maxSpl, Math.hypot(pt.x - q.x, pt.y - q.y, pt.z - q.z)) / 10); any = true; }
+  }
+  return any ? 10 * Math.log10(e) : null;
+}
+function vertCovered(A, pt) {
+  const s = A.sol, n = s.n, mid = s.geom.boxes[Math.floor(n / 2)].center;
+  const ang = deg(Math.atan2(mid.z - pt.z, hdist(A, pt) - mid.u));
+  const topM = 1, botM = isNum(A.cab.vCov) ? A.cab.vCov / 2 : 5;
+  return ang >= s.tilts[0] - topM && ang <= s.tilts[n - 1] + botM;
+}
+
+/* ---------- Main array layout ---------- */
+function arrayLayout(p) {
+  const r = p.room, d = p.design, y = isNum(d.arrayY) ? d.arrayY : r.stageD, xs = r.stageW / 2 + (d.mainOffset || 0);
+  const L = [{ id: 'L', name: 'Main L', role: 'main', x: -xs, y }, { id: 'R', name: 'Main R', role: 'main', x: xs, y }];
+  if (d.config === 'LCR') L.splice(1, 0, { id: 'C', name: 'Main C', role: 'main', x: 0, y });
+  if (d.config === 'LR4') L.push({ id: 'OL', name: 'Side L', role: 'side', x: -(xs + (d.outerSpacing || 6)), y }, { id: 'OR', name: 'Side R', role: 'side', x: xs + (d.outerSpacing || 6), y });
+  if (d.config === 'LR6') { const s = d.outerSpacing || 6; L.push({ id: 'OL', name: 'Side L', role: 'side', x: -(xs + s), y }, { id: 'OR', name: 'Side R', role: 'side', x: xs + s, y }, { id: 'OL2', name: 'Side L2', role: 'side', x: -(xs + 2 * s), y }, { id: 'OR2', name: 'Side R2', role: 'side', x: xs + 2 * s, y }); }
+  if (d.config === 'custom') return (d.customArrays || []).map(a => ({ ...a }));
+  return L;
+}
+function autoAz(a, pts, all) {
+  if (a.id === 'C' || Math.abs(a.x) < 0.01) return 0;
+  const side = pts.filter(p => Math.sign(p.x) === Math.sign(a.x));
+  let sel = side;
+  if (a.role === 'side') sel = side.filter(p => Math.abs(p.x) > Math.abs(a.x) * 0.6);
+  if (!sel.length) return 0;
+  const cx = sum(sel.map(p => p.x)) / sel.length, cy = sum(sel.map(p => p.y)) / sel.length;
+  return clamp(deg(Math.atan2(cx - a.x, cy - a.y)), -60, 60);
+}
+function hCovFor(p, cab) { const o = p.design.hCovSel; return (Array.isArray(cab.hCovOptions) && cab.hCovOptions.includes(o)) ? o : cab.hCov; }
+
+function autoN(cab, base, farPt, A, need, lim) {
+  const maxN = isNum(cab.maxPerArray) ? cab.maxPerArray : lim.capN;
+  let rec = null, nMin = null, nMax = null; const rows = [];
+  for (let n = 2; n <= maxN; n++) {
+    const s = solveArray({ ...base, n });
+    const mech = !s.exceeds;
+    const trimOK = s.bottom >= lim.minBottom - 1e-6 && s.top <= lim.maxTop + 1e-6;
+    const far = isNum(cab.maxSpl) ? splAt(farPt, [{ ...A, cab, sol: s }]) : null;
+    const splOK = far === null ? null : far >= need;
+    rows.push({ n, mech, trimOK, far, bottom: s.bottom, top: s.top });
+    if (mech && nMin === null) nMin = n;
+    if (mech && trimOK) nMax = n;
+    if (rec === null && mech && trimOK && splOK !== false) rec = n;
+    if (base.lock !== 'bottom' && s.bottom < lim.minBottom) break;
+    if (base.lock === 'bottom' && s.top > lim.maxTop) break;
+  }
+  return { rec, nMin, nMax, rows, maxN, capAssumed: !isNum(cab.maxPerArray) };
+}
+
+function evalSystem(p, cab, layout, pts, need) {
+  const d = p.design, r = p.room, manual = d.mode === 'manual';
+  const hCov = hCovFor(p, cab);
+  const lim = { minBottom: r.minBottom, maxTop: Math.min(r.rigHeight, r.ceiling), capN: p.settings.capN || 24 };
+  const trim = r.trimLock === 'bottom' ? r.bottomTrim : r.topTrim;
+  const arrays = layout.map(a => {
+    const ov = d.overrides[a.id] || {};
+    const A = { ...a, x: isNum(ov.x) ? ov.x : a.x, y: isNum(ov.y) ? ov.y : a.y, cab, hCov };
+    A.azAuto = !isNum(ov.az); A.az = A.azAuto ? autoAz(A, pts) : ov.az;
+    const wp = pts.filter(pt => inWedge(A, hCov, pt));
+    A.nPts = wp.length;
+    if (!wp.length) { A.error = 'No audience sample points inside this array’s horizontal coverage.'; return A; }
+    let nearP = wp[0], farP = wp[0];
+    for (const pt of wp) { if (hdist(A, pt) < hdist(A, nearP)) nearP = pt; if (hdist(A, pt) > hdist(A, farP)) farP = pt; }
+    A.near = hdist(A, nearP); A.far = hdist(A, farP); A.nearPt = nearP; A.farPt = farP;
+    const base = { cab, near: A.near, far: A.far, zNear: nearP.z, zFar: farP.z, lock: r.trimLock, trim };
+    if (manual) {
+      A.n = Math.max(1, Math.round(ov.n || 12));
+      A.sol = solveArray({ ...base, n: A.n, manual: { site: ov.site || 0, splays: ov.splays || [] } });
+    } else {
+      A.auto = autoN(cab, base, farP, A, need, lim);
+      A.n = A.auto.rec ?? A.auto.nMax ?? A.auto.nMin ?? 2;
+      A.sol = solveArray({ ...base, n: A.n });
+    }
+    const s = A.sol;
+    A.farSpl = isNum(cab.maxSpl) ? splAt(farP, [A]) : null;
+    A.nearSpl = isNum(cab.maxSpl) ? splAt(nearP, [A]) : null;
+    A.vSpan = s.tilts[s.n - 1] - s.tilts[0];
+    A.reqV = deg(Math.atan2(s.geom.boxes[0].center.z - nearP.z, A.near)) - deg(Math.atan2(s.geom.boxes[0].center.z - farP.z, A.far));
+    A.cabWeight = isNum(cab.weight) ? cab.weight * s.n : null;
+    A.frameWeight = isNum(cab.frameWeight) ? cab.frameWeight : null;
+    A.checks = [];
+    const chk = (sv, t) => A.checks.push({ s: sv, t });
+    if (s.exceeds) chk('crit', `Required splay exceeds manufacturer maximum (${cab.splayMax}°) — more cabinets or different aiming needed.`);
+    if (!s.listed) chk('crit', 'One or more manual splays are not in the manufacturer angle list.');
+    if (s.bottom < r.minBottom - 1e-6) chk('crit', 'Bottom trim below minimum clearance.');
+    if (s.top > r.rigHeight + 1e-6) chk('crit', 'Top of array above usable rigging height.');
+    if (s.top > r.ceiling) chk('crit', 'Top of array above ceiling.');
+    if (A.farSpl !== null && A.farSpl < need) chk('warn', `Estimated far-seat capability ${A.farSpl.toFixed(0)} dB is below required ${need} dB.`);
+    if (A.farSpl === null) chk('warn', 'Max SPL missing — output and headroom not estimated.');
+    if (A.auto && A.auto.capAssumed) chk('warn', `Manufacturer maximum cabinets per array unknown — search capped at ${lim.capN} (user setting).`);
+    if (A.auto && A.auto.rec === null) chk('crit', 'No cabinet count satisfies splay, trim and output constraints together.');
+    if (A.far > (p.profile.throwMax || 999) * FT) chk('warn', `Far throw ${(A.far / FT).toFixed(0)} ft exceeds profile maximum acceptable throw — consider delays.`);
+    if (!isNum(cab.frameWeight)) chk('warn', 'Fly frame / rigging accessory data missing — suspended weight is cabinets only.');
+    if (!Array.isArray(cab.splayAngles)) chk('warn', 'Manufacturer splay angle list missing — splays rounded to 0.25° within min/max.');
+    return A;
+  });
+  const ok = arrays.filter(a => a.sol);
+  const cov = pts.map(pt => {
+    const hz = ok.filter(A => inWedge(A, A.hCov, pt));
+    const geo = hz.filter(A => vertCovered(A, pt));
+    return { pt, h: hz.length, g: geo.length, spl: isNum(cab.maxSpl) ? splAt(pt, ok) : null, nearField: hz.length > 0 && geo.length === 0 && ok.some(A => hdist(A, pt) < A.near + 3) };
+  });
+  const covered = cov.filter(c => c.g > 0).length;
+  const spls = cov.map(c => c.spl).filter(isNum);
+  const meets = arrays.every(a => a.sol && !a.checks.some(c => c.s === 'crit')) && arrays.length > 0;
+  const totalCab = sum(ok.map(a => a.sol.n));
+  const weight = isNum(cab.weight) ? cab.weight * totalCab : null;
+  return { cab, hCov, arrays, cov, covPct: pts.length ? covered / pts.length * 100 : 0, horizPct: pts.length ? cov.filter(c => c.h > 0).length / pts.length * 100 : 0, splMin: spls.length ? Math.min(...spls) : null, splMax: spls.length ? Math.max(...spls) : null, meets, totalCab, weight, need };
+}
+
+function designMains(p, pts) {
+  const d = p.design, lib = p.library, layout = arrayLayout(p);
+  const need = p.profile.peak + p.profile.head;
+  let pool;
+  if (d.mode === 'auto') pool = lib.filter(c => c.category === 'line-array');
+  else if (d.mode === 'mfr') pool = lib.filter(c => c.category === 'line-array' && c.manufacturer === d.manufacturer);
+  else pool = lib.filter(c => c.id === d.model);
+  const unusable = pool.filter(c => !usableLineArray(c)).map(c => ({ cab: c, missing: missingFor(c, GEOMETRY_FIELDS) }));
+  const evals = pool.filter(usableLineArray).map(c => evalSystem(p, c, layout, pts, need));
+  const rank = e => [e.meets ? 0 : 1, -Math.floor(e.covPct / 5), isNum(e.weight) ? e.weight : 1e9, e.totalCab];
+  evals.sort((a, b) => { const A = rank(a), B = rank(b); for (let i = 0; i < A.length; i++) if (A[i] !== B[i]) return A[i] - B[i]; return 0; });
+  return { layout, need, evals, chosen: evals[0] || null, unusable, poolSize: pool.length };
+}
+
+/* ---------- Compute everything from the single project model ---------- */
+function compute(p) {
+  const s = p.settings, r = p.room, geo = roomGeo(p);
+  const caps = p.audience.zones.map(z => ({ id: z.id, cap: zoneCapacity(z), rows: zoneRows(z) }));
+  const capacity = sum(caps.map(c => c.cap));
+  const rt = reverb(p);
+  const c = speedOfSound(p.env.temp);
+  const spacing = p.design.level === 'detailed' ? s.gridFine : s.gridQuick;
+  const pts = samplePoints(p, spacing);
+  const mains = designMains(p, pts);
+  const ch = mains.chosen;
+  const zonesY = p.audience.zones.filter(z => !z.excluded);
+  const firstRow = zonesY.length ? Math.min(...zonesY.map(z => z.y)) - r.stageD : null;
+  const lastRow = zonesY.length ? Math.max(...zonesY.map(z => z.y + z.d)) : null;
+  const audW = zonesY.length ? Math.max(...zonesY.map(z => z.x + z.w)) - Math.min(...zonesY.map(z => z.x)) : null;
+  // Inventory (main arrays only in Phase 1/2)
+  const inv = [];
+  if (ch) {
+    const q = ch.totalCab, sp = Math.ceil(q * (s.spares.main || 0) / 100);
+    inv.push({ cat: 'Main loudspeakers', item: `${ch.cab.manufacturer} ${ch.cab.model}`, qty: q, spare: sp, unitWt: ch.cab.weight, status: ch.cab.verification });
+    inv.push({ cat: 'Rigging', item: ch.cab.frameModel || 'Fly frame (model not in library)', qty: ch.arrays.filter(a => a.sol).length, spare: 0, unitWt: ch.cab.frameWeight, status: 'missing' });
+  }
+  const issues = [];
+  const add = (sv, area, t) => issues.push({ s: sv, area, t });
+  if (r.topTrim > r.rigHeight + 1e-6) add('crit', 'Room', 'Top trim is above usable rigging height.');
+  if (r.rigHeight > r.ceiling + 1e-6) add('crit', 'Room', 'Usable rigging height is above ceiling height.');
+  if (r.bottomTrim < r.stageH && r.trimLock === 'bottom') add('crit', 'Room', 'Locked bottom trim is below stage height.');
+  if (r.stageLoc !== 'short' && r.stageLoc !== 'long') add('warn', 'Room', 'Center, in-the-round and thrust stages are not yet modeled — geometry is treated as an end stage.');
+  if (['irregular', 'custom', 'arena', 'round', 'center'].includes(r.type)) add('warn', 'Room', 'Irregular/custom geometry is modeled as a rectangular envelope in this version.');
+  if (!pts.length) add('crit', 'Audience', 'No audience listening area defined.');
+  p.audience.zones.forEach(z => { if (z.x < -geo.across / 2 - 0.01 || z.x + z.w > geo.across / 2 + 0.01 || z.y < 0 || z.y + z.d > geo.depth + 0.01) add('warn', 'Audience', `${z.name} extends outside the room.`); if (z.y < r.stageD - 0.01 && !z.excluded) add('warn', 'Audience', `${z.name} overlaps the stage.`); });
+  if (rt.applicable) rt.flags.forEach(f => add(f.s, 'Acoustics', f.t));
+  if (!mains.evals.length) add('crit', 'Main arrays', 'No selected cabinet has the minimum data (height, horizontal coverage, max splay) to calculate a design.');
+  if (ch) {
+    ch.arrays.forEach(a => { if (a.error) add('crit', a.name, a.error); (a.checks || []).forEach(c => add(c.s, a.name, c.t)); });
+    if (ch.cab.verification !== 'verified') add('warn', 'Library', `${ch.cab.model} data is ${ch.cab.verification === 'user' ? 'user supplied' : 'unverified reference data'} — not Manufacturer Verified.`);
+    if (ch.covPct < 90) add('warn', 'Coverage', `Geometric main-array coverage ${ch.covPct.toFixed(0)}% of listening area — supplemental fills likely required (Phase 3).`);
+    ch.arrays.filter(a => a.sol).forEach(a => {
+      const x0 = a.x - (ch.cab.w || 0.5) / 2, x1 = a.x + (ch.cab.w || 0.5) / 2;
+      (r.objects || []).filter(o => ['led', 'screen', 'scenic'].includes(o.type)).forEach(o => {
+        if (x1 > o.x - o.w / 2 && x0 < o.x + o.w / 2 && a.sol.bottom < o.zt && a.sol.top > o.zb) add('warn', a.name, `Overlaps ${o.name} in front elevation — possible sightline conflict.`);
+      });
+    });
+  }
+  add('warn', 'Validation', 'Preliminary design. Requires validation in manufacturer prediction software, manufacturer mechanical validation and qualified rigging approval.');
+  const status = issues.some(i => i.s === 'crit') ? 'crit' : 'warn';
+  return { geo, caps, capacity, rt, c, spacing, pts, mains, chosen: ch, firstRow, lastRow, audW, inv, issues, status };
+}
+
+/* ---------- Demo project ---------- */
+function demoProject() {
+  const f = v => v * FT;
+  return {
+    schema: 'td-audio-designer/1', id: uid(), created: new Date().toISOString(),
+    meta: { project: 'Corporate General Session (Sample)', client: '', event: 'General Session', venue: 'Convention Center', room: 'Hall A', td: '', audioLead: '', se: '', date: '', rev: 'A', notes: 'Editable sample project. Quantities are illustrative sample results, not validated engineering recommendations. Stage-wall finish assumed heavy drape (not specified).' },
+    settings: { units: 'imperial', theme: 'dark', gridQuick: f(8), gridFine: f(4), snap: true, snapStep: f(1), capN: 24, spares: { main: 0, sub: 0, fill: 10, amp: 10, cable: 10 } },
+    room: { type: 'rect', length: f(240), width: f(160), ceiling: f(32), rigHeight: f(30), stageLoc: 'short', stageW: f(80), stageD: f(32), stageH: f(4), trimLock: 'top', topTrim: f(26), bottomTrim: f(12), minBottom: f(11),
+      foh: { x: 0, y: f(148), w: f(24), d: f(16) },
+      objects: [
+        { id: uid(), type: 'led', name: 'Center LED wall', x: 0, y: f(28), w: f(40), dep: f(1), zb: f(6), zt: f(28.5) },
+        { id: uid(), type: 'screen', name: 'IMAG L', x: f(-62), y: f(30), w: f(20), dep: f(1), zb: f(10), zt: f(21.25) },
+        { id: uid(), type: 'screen', name: 'IMAG R', x: f(62), y: f(30), w: f(20), dep: f(1), zb: f(10), zt: f(21.25) },
+        { id: uid(), type: 'rig', name: 'Point PL (capacity unknown)', x: f(-44), y: f(32), w: f(2), dep: f(2), zb: f(30), zt: f(30) },
+        { id: uid(), type: 'rig', name: 'Point PR (capacity unknown)', x: f(44), y: f(32), w: f(2), dep: f(2), zb: f(30), zt: f(30) }
+      ] },
+    audience: { seatH: 1.2, standH: 1.7, target: 2000, zones: [
+      { id: uid(), name: 'Orchestra L', type: 'theater', x: f(-60), y: f(44), w: f(57), d: f(90), rowSp: 0.9144, seatSp: 0.508, aisle: 0, elev: 0, rake: 0, excluded: false },
+      { id: uid(), name: 'Orchestra R', type: 'theater', x: f(3), y: f(44), w: f(57), d: f(90), rowSp: 0.9144, seatSp: 0.508, aisle: 0, elev: 0, rake: 0, excluded: false }
+    ] },
+    env: { indoor: true, floor: 'carpet', walls: { stage: 'heavyDrape', rear: 'heavyDrape', left: 'concrete', right: 'concrete' }, ceiling: 'convention', temp: 21, rh: 45, noise: 45, occupancy: 100, seating: 'upholstered', curtainPct: 0, treatPct: 0 },
+    profile: { id: 'gs', ...PROFILES.gs },
+    design: { mode: 'auto', level: 'quick', manufacturer: 'L-Acoustics', model: 'l-acoustics-k2', config: 'LR', mainOffset: f(4), arrayY: f(32), outerSpacing: f(28), hCovSel: 110, overrides: {}, customArrays: [] },
+    materials: defaultMaterials(),
+    library: defaultLibrary()
+  };
+}
+
+/* ---------- CSV ---------- */
+const CSV_COLS = ['id', 'manufacturer', 'model', 'family', 'category', 'status', 'power', 'arrayType', ...FIELDS, 'splayAngles', 'hCovOptions', 'splMethod', 'frameModel', 'voltage', 'powerConnector', 'caseType', 'docUrl', 'docRev', 'verification', 'notes'];
+function libToCSV(lib) {
+  const q = v => { if (v === null || v === undefined) return ''; const s = Array.isArray(v) ? v.join(';') : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  return [CSV_COLS.join(','), ...lib.map(r => CSV_COLS.map(c => q(r[c])).join(','))].join('\n');
+}
+function parseCSV(text) {
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"' && text[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+    else if (ch === '"') q = true; else if (ch === ',') { row.push(cur); cur = ''; } else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; } else cur += ch;
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim() !== ''));
+}
+function csvToLib(text) {
+  const rows = parseCSV(text); if (!rows.length) return [];
+  const head = rows[0].map(h => h.trim());
+  return rows.slice(1).map(r => {
+    const o = rec('', '', '', 'line-array');
+    head.forEach((h, i) => {
+      const v = (r[i] ?? '').trim();
+      if (FIELDS.includes(h)) o[h] = v === '' ? null : (isNum(+v) ? +v : null);
+      else if (h === 'splayAngles' || h === 'hCovOptions') o[h] = v ? v.split(';').map(Number).filter(isNum) : null;
+      else if (h) o[h] = v === '' ? null : v;
+    });
+    if (!o.id) o.id = slug((o.manufacturer || 'x') + '-' + (o.model || uid()));
+    if (!o.verification) o.verification = 'user';
+    return o;
+  });
+}
+
+/* ---------- Automated tests ---------- */
+function tests() {
+  const T = [], ok = (n, c, d) => T.push({ n, pass: !!c, d: d || '' }), near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
+  ok('Imperial↔metric length round trip', near(units.lenIn(units.len(7.3, 'imperial'), 'imperial'), 7.3) && near(units.len(FT, 'imperial'), 1));
+  ok('Weight conversion 100 lb = 45.359 kg', near(units.wtIn(100, 'imperial'), 45.359237, 1e-6));
+  ok('Temperature 68 °F = 20 °C', near(units.tempIn(68, 'imperial'), 20, 1e-9));
+  ok('Speed of sound at 20 °C ≈ 343.2 m/s', near(speedOfSound(20), 343.2, 0.1), speedOfSound(20).toFixed(2));
+  const z = { type: 'theater', w: 57 * FT, d: 90 * FT, rowSp: 0.9144, seatSp: 0.508, aisle: 0 };
+  ok('Theater zone 57×90 ft → 30 rows × 34 seats = 1020', zoneCapacity(z) === 1020, String(zoneCapacity(z)));
+  ok('Excluded zone capacity = 0', zoneCapacity({ ...z, excluded: true }) === 0);
+  ok('Standing density capacity', zoneCapacity({ type: 'standing', w: 10, d: 6.5 }) === 100);
+  const cab = { h: 0.357, d: 0.55, splayMax: 10, splayMin: 0, splayAngles: [0, 1, 2, 5, 10] };
+  const g0 = arrayGeom(cab, [0, 0, 0, 0], 'top', 10);
+  ok('Straight array length = n × cabinet height', near(g0.length, 4 * 0.357, 1e-9));
+  ok('Top-trim lock places top at trim', near(g0.top, 10, 1e-9) && near(g0.bottom, 10 - 1.428, 1e-9));
+  const g1 = arrayGeom(cab, [0, 2, 5, 10], 'bottom', 3);
+  ok('Bottom-trim lock places bottom at trim', near(g1.bottom, 3, 1e-9));
+  ok('Curved array shorter than straight', g1.length < 4 * 0.357 + 0.55 * Math.sin(rad(10)) + 1e-9);
+  ok('Splay quantised to nearest listed angle', quantSplay(3.2, cab).v === 2 && quantSplay(3.6, cab).v === 5);
+  ok('Splay above max flagged', quantSplay(12, cab).exceeds === true);
+  const s = solveArray({ cab, n: 10, near: 8, far: 40, zNear: 1.2, zFar: 1.2, lock: 'top', trim: 8 });
+  ok('Auto splays non-decreasing toward bottom', s.splays.slice(1).every((v, i, a) => !i || v >= a[i - 1] - 1e-9), s.splays.join(','));
+  ok('Auto splays are listed angles', s.splays.slice(1).every(v => cab.splayAngles.includes(v)));
+  ok('Top cabinet aims near far seat', Math.abs(s.tilts[0] - deg(Math.atan2(s.geom.boxes[0].center.z - 1.2, 40 - s.geom.boxes[0].center.u))) < 0.5);
+  ok('Horizontal wedge test', inWedge({ x: 0, y: 0, az: 0 }, 90, { x: 1, y: 1.01 }) && !inWedge({ x: 0, y: 0, az: 0 }, 90, { x: 1, y: 0.9 }));
+  ok('Plan distance', near(hdist({ x: 0, y: 0 }, { x: 3, y: 4 }), 5));
+  ok('Inverse-square: doubling distance = −6.02 dB', near(inverseSquare(100, 2) - inverseSquare(100, 4), 6.0206, 1e-3));
+  const box = { room: { length: 10, width: 10, ceiling: 10, stageLoc: 'short' }, audience: { zones: [] }, env: { indoor: true, floor: 'custom', ceiling: 'custom', walls: { stage: 'custom', rear: 'custom', left: 'custom', right: 'custom' }, occupancy: 0 }, materials: defaultMaterials() };
+  ['floor', 'wall', 'ceiling'].forEach(k => box.materials[k].custom.a = [.1, .1, .1, .1, .1, .1]);
+  const rv = reverb(box, { noAir: true });
+  ok('Sabine: 10 m cube, α=0.1 → 2.683 s', near(rv.bands[2].sabine, 0.161 * 1000 / 60, 1e-9), rv.bands[2].sabine.toFixed(3));
+  ok('Eyring < Sabine for same room', rv.bands[2].eyring < rv.bands[2].sabine);
+  const dp = demoProject(); const R = compute(dp);
+  ok('Demo capacity = 2040 seats', R.capacity === 2040, String(R.capacity));
+  ok('Demo produces a main-array design', !!R.chosen && R.chosen.totalCab > 0, R.chosen ? R.chosen.cab.model + ' ×' + R.chosen.totalCab : 'none');
+  ok('Demo arrays respect trims', R.chosen.arrays.every(a => a.sol.top <= dp.room.rigHeight + 1e-6 && a.sol.bottom >= dp.room.minBottom - 1e-6));
+  ok('Weight total = qty × unit weight', R.chosen.weight === R.chosen.totalCab * R.chosen.cab.weight);
+  ok('Design never reported as approved', R.issues.some(i => i.area === 'Validation'));
+  const dp2 = demoProject(); dp2.design.mode = 'cabinet'; dp2.design.model = 'l-acoustics-k1'; const R2 = compute(dp2);
+  ok('Missing cabinet height blocks design (no fabricated result)', !R2.chosen && R2.mains.unusable.length === 1);
+  const dp3 = demoProject(); dp3.room.ceiling = 3; dp3.room.rigHeight = 3; dp3.room.topTrim = 3; dp3.room.minBottom = 2.9; const R3 = compute(dp3);
+  ok('Extreme low ceiling flagged critical', R3.status === 'crit');
+  ok('CSV round trip preserves records', csvToLib(libToCSV(defaultLibrary())).find(r => r.id === 'l-acoustics-k2').splayAngles.length === 16);
+  return T;
+}
+
+const TD = { FT, LB, BANDS, units, speedOfSound, MATERIALS, PROFILES, SEATING, FIELDS, GEOMETRY_FIELDS, defaultMaterials, defaultLibrary, rec, missingFor, usableLineArray, roomGeo, zoneCapacity, zoneRows, samplePoints, reverb, arrayGeom, quantSplay, solveArray, inWedge, hdist, splAt, vertCovered, boxXYZ, arrayLayout, designMains, compute, demoProject, libToCSV, csvToLib, tests, uid, isNum, deg, rad, wrap180, clamp };
+root.TD = TD;
+if (typeof module !== 'undefined') module.exports = TD;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>{
+'use strict';
+const { units: Un, isNum, FT } = TD;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let installEvt = null, swUpdate = null;
+const KEY = 'tdad.projects.v1', CUR = 'tdad.current.v1';
+
+/* ---------- Persistence (local browser storage; export JSON for durable copies) ---------- */
+let storageOK = true;
+function readAll() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { storageOK = false; return {}; } }
+function writeAll(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); storageOK = true; } catch (e) { storageOK = false; } }
+function loadCurrent() {
+  try { const id = localStorage.getItem(CUR), all = readAll(); if (id && all[id]) return migrate(all[id]); } catch (e) { storageOK = false; }
+  return null;
+}
+function migrate(p) {
+  const d = TD.demoProject();
+  for (const k of ['meta', 'settings', 'room', 'audience', 'env', 'profile', 'design']) p[k] = Object.assign({}, d[k], p[k] || {});
+  p.settings.spares = Object.assign({}, d.settings.spares, p.settings.spares || {});
+  p.design.overrides = p.design.overrides || {};
+  p.materials = p.materials || d.materials; p.library = p.library || d.library;
+  return p;
+}
+let saveT = null;
+function save() { clearTimeout(saveT); saveT = setTimeout(() => { const all = readAll(); P.saved = new Date().toISOString(); all[P.id] = P; writeAll(all); try { localStorage.setItem(CUR, P.id); } catch (e) { } paintTop(); }, 250); }
+
+let P = loadCurrent() || TD.demoProject();
+let R = TD.compute(P);
+const ui = { view: (location.hash || '#dashboard').slice(1), nav: true, mopen: false, vb: {}, sideArr: null, heat: 'geo', sel: null, libSel: null, libFilter: { m: '', c: '' }, layers: { grid: true, points: true, wedges: true, objects: true, dims: true, zones: true, labels: true } };
+
+/* ---------- Formatting ---------- */
+const U = () => P.settings.units;
+const lu = () => Un.lu(U()), wu = () => Un.wu(U());
+const fL = (m, dp = 1) => isNum(m) ? `${Un.len(m, U()).toFixed(dp)} ${lu()}` : '—';
+const fW = kg => isNum(kg) ? `${Math.round(Un.wt(kg, U())).toLocaleString()} ${wu()}` : '—';
+const fA = m2 => `${Math.round(Un.area(m2, U())).toLocaleString()} ${Un.au(U())}`;
+const fV = m3 => `${Math.round(Un.vol(m3, U())).toLocaleString()} ${Un.vu(U())}`;
+const fD = (v, dp = 1) => isNum(v) ? v.toFixed(dp) : '—';
+const TAGS = { mv: 'Manufacturer Verified', us: 'User Supplied', calc: 'Calculated', est: 'Estimated', miss: 'Missing Data', val: 'Requires Engineering Validation', ref: 'Unverified Reference' };
+const tag = k => `<span class="tag t-${k}">${TAGS[k]}</span>`;
+const verTag = v => tag({ verified: 'mv', user: 'us', reference: 'ref', missing: 'miss' }[v] || 'miss');
+
+/* ---------- Path get/set on the single project model ---------- */
+function getP(path) { return path.split('.').reduce((o, k) => o == null ? undefined : o[k], P); }
+function setP(path, v) { const ks = path.split('.'); let o = P; ks.slice(0, -1).forEach(k => { if (o[k] == null || typeof o[k] !== 'object') o[k] = {}; o = o[k]; }); o[ks[ks.length - 1]] = v; }
+function zoneIdx(id) { return P.audience.zones.findIndex(z => z.id === id); }
+function objIdx(id) { return P.room.objects.findIndex(z => z.id === id); }
+
+/* ---------- Field renderer ---------- */
+function F(label, path, kind = 'num', o = {}) {
+  const v = o.value !== undefined ? o.value : getP(path);
+  const ro = o.ro ? ' readonly tabindex="-1"' : '';
+  let input;
+  if (kind === 'sel') input = `<select data-p="${path}" data-k="sel"${o.numeric ? ' data-num="1"' : ''}${o.ro ? ' disabled' : ''}>${o.opts.map(([val, l]) => `<option value="${esc(val)}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  else if (kind === 'chk') return `<label class="f row"><input type="checkbox" data-p="${path}" data-k="chk"${v ? ' checked' : ''}> ${esc(label)}${o.tag || ''}</label>`;
+  else if (kind === 'txt') input = `<input type="text" data-p="${path}" data-k="txt" value="${esc(v)}"${ro}>`;
+  else if (kind === 'date') input = `<input type="date" data-p="${path}" data-k="txt" value="${esc(v)}">`;
+  else if (kind === 'area') input = `<textarea data-p="${path}" data-k="txt" style="min-height:70px;font-family:Inter">${esc(v)}</textarea>`;
+  else if (kind === 'list') input = `<input type="text" data-p="${path}" data-k="list" value="${esc(Array.isArray(v) ? v.join(', ') : '')}"${ro}>`;
+  else {
+    const disp = !isNum(v) ? '' : kind === 'len' ? +Un.len(v, U()).toFixed(2) : kind === 'temp' ? +Un.temp(v, U()).toFixed(1) : kind === 'wt' ? +Un.wt(v, U()).toFixed(1) : v;
+    const unit = kind === 'len' ? lu() : kind === 'temp' ? Un.tu(U()) : kind === 'wt' ? wu() : (o.u || '');
+    input = `<span class="inp"><input type="number" step="any" data-p="${path}" data-k="${kind}" value="${disp}"${ro} placeholder="${o.ph || ''}"><i>${unit}</i></span>`;
+  }
+  return `<label class="f${o.cls ? ' ' + o.cls : ''}"><span>${esc(label)}${o.tag || ''}</span>${input}</label>`;
+}
+function parseField(el) {
+  const k = el.dataset.k, raw = el.value;
+  if (k === 'chk') return el.checked;
+  if (k === 'txt') return raw;
+  if (k === 'sel') return el.dataset.num ? +raw : raw;
+  if (k === 'list') { const a = raw.split(/[,;\s]+/).filter(Boolean).map(Number).filter(isNum); return a.length ? a : null; }
+  if (raw.trim() === '') return null;
+  const n = +raw; if (!isNum(n)) return null;
+  if (k === 'len') return Un.lenIn(n, U());
+  if (k === 'temp') return Un.tempIn(n, U());
+  if (k === 'wt') return Un.wtIn(n, U());
+  return n;
+}
+document.addEventListener('change', e => {
+  const el = e.target.closest('[data-p]'); if (!el) return;
+  const path = el.dataset.p, v = parseField(el);
+  setP(path, v);
+  if (path.startsWith('library.')) { const i = +path.split('.')[1]; if (P.library[i] && !path.endsWith('verification')) { if (P.library[i].verification !== 'verified') P.library[i].verification = 'user'; } }
+  if (path === 'profile.id' && TD.PROFILES[v]) P.profile = { id: v, ...TD.PROFILES[v] };
+  if (path === 'settings.theme') document.body.dataset.mode = v;
+  commit();
+});
+
+/* ---------- Commit / render ---------- */
+function commit(opts) { R = TD.compute(P); save(); render(opts); }
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2200); }
+
+const NAV = [
+  ['dashboard', 'Project Dashboard', 1, 'live'], ['room', 'Room Designer', 1, 'live'], ['audience', 'Audience Designer', 1, 'live'], ['env', 'Acoustic Environment', 1, 'live'],
+  ['library', 'Speaker Library', 1, 'live'], ['mains', 'Main Array Designer', 2, 'live'], ['subs', 'Subwoofer Designer', 3, 'plan'], ['ff', 'Front Fill Designer', 3, 'plan'],
+  ['delays', 'Outfill and Delay', 3, 'plan'], ['coverage', 'Coverage Analysis', 2, 'live'], ['rigging', 'Rigging and Weight', 4, 'part'], ['amps', 'Amplification', 4, 'plan'],
+  ['power', 'Electrical Power', 4, 'plan'], ['signal', 'Signal and Wiring', 4, 'plan'], ['inventory', 'Equipment Inventory', 5, 'part'], ['truck', 'Truck Pack', 5, 'plan'],
+  ['compare', 'System Comparison', 6, 'part'], ['reports', 'Reports and Export', 6, 'part'], ['settings', 'Application Settings', 1, 'live']
+];
+function paintTop() {
+  const st = R.status, crit = R.issues.filter(i => i.s === 'crit').length;
+  $('#top').innerHTML = `<button class="sm navtog" data-a="nav" aria-label="Toggle navigation">☰</button><button class="sm mobnav" data-a="mnav" aria-label="Open navigation">☰</button>
+  <div class="proj"><h1>TD Audio Designer</h1><small>${esc(P.meta.project)} · Rev ${esc(P.meta.rev)} · ${storageOK ? (P.saved ? 'Saved in this browser' : 'Not yet saved') : 'Browser storage unavailable — export JSON to keep work'}</small></div>
+  <span class="tag t-${st === 'crit' ? 'miss' : 'val'}">${st === 'crit' ? crit + ' critical' : 'Preliminary — requires validation'}</span>
+  <div class="seg" role="group" aria-label="Units"><button class="${U() === 'imperial' ? 'on' : ''}" data-a="units" data-v="imperial">ft / lb</button><button class="${U() === 'metric' ? 'on' : ''}" data-a="units" data-v="metric">m / kg</button></div>
+  <div class="seg" role="group" aria-label="Theme"><button class="${P.settings.theme !== 'light' ? 'on' : ''}" data-a="theme" data-v="dark">Dark</button><button class="${P.settings.theme === 'light' ? 'on' : ''}" data-a="theme" data-v="light">Light</button></div>
+  ${!navigator.onLine ? '<span class="tag t-val">Offline</span>' : ''}${installEvt ? '<button class="sm pri" data-a="install">Install app</button>' : ''}${swUpdate ? '<button class="sm pri" data-a="reload">Update ready — reload</button>' : ''}
+  <button class="sm" data-a="saveas">Save copy</button><button class="sm" data-a="export">Export</button><button class="sm" data-a="import">Import</button>`;
+}
+function paintNav() {
+  $('nav').innerHTML = NAV.map(([id, n, ph, st], i) => `<a href="#${id}" class="${ui.view === id ? 'on' : ''}" title="${esc(n)}"><span class="k">${i + 1}</span><span>${esc(n)}</span><i>${st === 'live' ? '' : st === 'part' ? 'partial' : 'Ph ' + ph}</i></a>`).join('');
+}
+function render() {
+  document.body.dataset.mode = P.settings.theme || 'dark';
+  paintTop(); paintNav();
+  const v = VIEWS[ui.view] ? ui.view : 'dashboard';
+  $('main').innerHTML = VIEWS[v]();
+  const props = PROPS[v] ? PROPS[v]() : null;
+  const sh = $('#shell');
+  sh.className = (ui.nav ? '' : 'nonav ') + (props === null ? 'noprops ' : '') + (ui.mopen ? 'mopen' : '');
+  $('aside').style.display = props === null ? 'none' : '';
+  if (props !== null) $('aside').innerHTML = props;
+  hydrate();
+}
+window.addEventListener('hashchange', () => { ui.view = location.hash.slice(1) || 'dashboard'; ui.mopen = false; render(); window.scrollTo(0, 0); });
+
+/* ---------- Shared fragments ---------- */
+function issuesHTML(list) { return list.length ? list.map(i => `<div class="iss"><i class="dot ${i.s}"></i><div><b>${esc(i.area)}</b> ${esc(i.t)}</div></div>`).join('') : '<div class="iss"><i class="dot ok"></i><div>No issues in this area.</div></div>'; }
+function calcBox(title, rows) { return `<details class="calc"><summary>Calculation details — ${esc(title)}</summary><dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl></details>`; }
+function card(label, val, small, cls) { return `<div class="card ${cls || ''}"><span>${esc(label)}</span><b>${val}</b>${small ? `<small>${small}</small>` : ''}</div>`; }
+function drawBox(dw, label, cls) { return `<div class="draw ${cls || ''}" data-dw="${dw}"><div class="dlabel">${esc(label)}</div><div class="dtools"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="fit">Fit</button></div><svg xmlns="http://www.w3.org/2000/svg"></svg></div>`; }
+function layersHTML() { return `<div class="layers">${Object.keys(ui.layers).map(k => `<label><input type="checkbox" data-layer="${k}"${ui.layers[k] ? ' checked' : ''}> ${k[0].toUpperCase() + k.slice(1)}</label>`).join('')}</div>`; }
+const LEG = {
+  geo: [['var(--ok)', 'Geometric main coverage'], ['var(--main)', 'Overlap (2+ arrays)'], ['var(--warn)', 'In horizontal pattern, outside vertical aim (front-fill candidate)'], ['var(--crit)', 'Outside all horizontal patterns (outfill candidate)']],
+  spl: [['#ef4444', '≥ 10 dB below required'], ['#f59e0b', 'Below required'], ['#22c55e', 'Meets required'], ['#3b82f6', '≥ 10 dB above required']],
+  var: [['#22c55e', 'Within ±3 dB of median'], ['#f59e0b', '±3–6 dB'], ['#ef4444', 'More than ±6 dB']]
+};
+function legendHTML() { return `<div class="legend">${LEG[ui.heat].map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join('')}</div>` + (ui.heat !== 'geo' ? `<div class="note">Estimated direct-field level from a broadband planning model (incoherent sum of cabinets as on-axis point sources). Not an acoustic prediction; vertical directivity and coupling are not modeled.</div>` : `<div class="note">Geometric coverage only (horizontal pattern + vertical aiming span). Never a validated acoustic prediction.</div>`); }
+
+/* ---------- Views ---------- */
+const VIEWS = {};
+const PROPS = {};
+VIEWS.dashboard = () => {
+  const ch = R.chosen, m = P.meta, g = R.geo;
+  const arrays = ch ? ch.arrays.filter(a => a.sol) : [];
+  const self = ch && ch.cab.power === 'self-powered';
+  const crit = R.issues.filter(i => i.s === 'crit').length, warn = R.issues.filter(i => i.s === 'warn').length;
+  return `<h2>Project Dashboard</h2><p class="sub">Preliminary loudspeaker system design and production planning. All values update live from one project model.</p>
+  <div class="panel"><div class="cards">
+  ${card('Room (L × W × H)', `${fD(Un.len(P.room.length, U()), 0)}×${fD(Un.len(P.room.width, U()), 0)}×${fD(Un.len(P.room.ceiling, U()), 0)}`, lu() + ' · ' + fV(g.V))}
+  ${card('Audience capacity', R.capacity.toLocaleString(), `target ${(+P.audience.target || 0).toLocaleString()} · ${TAGS.calc}`, R.capacity < (P.audience.target || 0) ? 'warn' : '')}
+  ${card('Selected system', ch ? esc(ch.cab.model) : 'None', ch ? esc(ch.cab.manufacturer) : 'insufficient data', ch ? '' : 'crit')}
+  ${card('Main arrays', arrays.length, esc(P.design.config))}
+  ${card('Main cabinets', ch ? ch.totalCab : '—', ch ? arrays.map(a => a.sol.n).join(' + ') : '')}
+  ${card('Subwoofers', '—', 'Phase 3 · not designed')}
+  ${card('Front fills', '—', 'Phase 3 · not designed')}
+  ${card('Outfills', '—', 'Phase 3 · not designed')}
+  ${card('Delays', '—', 'Phase 3 · not designed')}
+  ${card('Amplifiers', self ? '0' : '—', self ? 'Self-powered system' : 'Phase 4 · channel data missing')}
+  ${card('Suspended weight', ch && isNum(ch.weight) ? fW(ch.weight) : '—', 'cabinets only · frames/hardware missing', 'warn')}
+  ${card('Electrical demand', '—', 'Phase 4 · current data missing')}
+  ${card('Equipment weight', ch && isNum(ch.weight) ? fW(ch.weight) : '—', 'partial — mains only', 'warn')}
+  ${card('Packed weight', '—', 'Missing road case data', 'warn')}
+  ${card('Case count', '—', 'Missing road case data', 'warn')}
+  ${card('Truck space', '—', 'Phase 5')}
+  ${card('Validation', crit ? crit + ' critical' : 'Preliminary', `${warn} warnings · not approved`, crit ? 'crit' : 'warn')}
+  </div></div>
+  <div class="g2"><div class="panel"><h3>Project</h3><div class="grid">
+  ${F('Project name', 'meta.project', 'txt')}${F('Client', 'meta.client', 'txt')}${F('Event', 'meta.event', 'txt')}${F('Venue', 'meta.venue', 'txt')}${F('Room', 'meta.room', 'txt')}
+  ${F('Technical Director', 'meta.td', 'txt')}${F('Audio Lead', 'meta.audioLead', 'txt')}${F('Systems Engineer', 'meta.se', 'txt')}${F('Event date', 'meta.date', 'date')}${F('Revision', 'meta.rev', 'txt')}
+  </div><div style="margin-top:10px">${F('Project notes', 'meta.notes', 'area')}</div></div>
+  <div class="panel"><h3>Design validation</h3>${issuesHTML(R.issues)}</div></div>
+  <div class="panel">${drawBox('plan', 'Plan view — geometric coverage', 'short')}</div>`;
+};
+
+VIEWS.room = () => {
+  const r = P.room, ch = R.chosen, lockTop = r.trimLock !== 'bottom';
+  const a0 = ch && ch.arrays.find(a => a.sol);
+  const calcTrim = a0 ? (lockTop ? a0.sol.bottom : a0.sol.top) : null;
+  return `<h2>Room Designer</h2><p class="sub">Coordinates: x across the room (0 = centerline), y from the stage wall toward the rear. Heights are above finished floor (AFF).</p>
+  <div class="panel"><h3>Room</h3><div class="grid">
+  ${F('Room configuration', 'room.type', 'sel', { opts: [['rect', 'Rectangular ballroom'], ['square', 'Square ballroom'], ['wide', 'Wide convention hall'], ['deep', 'Deep convention hall'], ['arena', 'Arena'], ['irregular', 'Irregular room'], ['outdoor', 'Outdoor event'], ['custom', 'Custom geometry']] })}
+  ${F('Stage location', 'room.stageLoc', 'sel', { opts: [['short', 'Stage on short wall'], ['long', 'Stage on long wall'], ['center', 'Center stage'], ['round', 'In the round'], ['thrust', 'Thrust stage']] })}
+  ${F('Room length', 'room.length', 'len')}${F('Room width', 'room.width', 'len')}${F('Ceiling height', 'room.ceiling', 'len')}${F('Usable rigging height', 'room.rigHeight', 'len')}
+  ${F('Stage width', 'room.stageW', 'len')}${F('Stage depth', 'room.stageD', 'len')}${F('Stage height', 'room.stageH', 'len')}
+  ${F('FOH x', 'room.foh.x', 'len')}${F('FOH y', 'room.foh.y', 'len')}${F('FOH width', 'room.foh.w', 'len')}${F('FOH depth', 'room.foh.d', 'len')}
+  </div></div>
+  <div class="panel"><h3>Main array trim</h3><div class="grid">
+  ${F('Trim lock', 'room.trimLock', 'sel', { opts: [['top', 'Lock top trim'], ['bottom', 'Lock bottom trim']] })}
+  ${lockTop ? F('Top trim (top of array)', 'room.topTrim', 'len', { tag: tag('us') }) : F('Top trim (calculated)', '', 'len', { value: calcTrim, ro: true, tag: tag('calc') })}
+  ${!lockTop ? F('Bottom trim (bottom of array)', 'room.bottomTrim', 'len', { tag: tag('us') }) : F('Bottom trim (calculated)', '', 'len', { value: calcTrim, ro: true, tag: tag('calc') })}
+  ${F('Minimum bottom clearance', 'room.minBottom', 'len')}
+  </div><p class="note info">Ceiling ${fL(r.ceiling)} · rigging point elevation ${fL(r.rigHeight)} · top of array ${fL(a0 ? a0.sol.top : null)} · bottom of array ${fL(a0 ? a0.sol.bottom : null)} AFF${a0 ? ` · array length ${fL(a0.sol.geom.length, 2)} (${a0.name})` : ''}. Hoist, chain and frame stack-up above the array are not yet deducted (data missing).</p></div>
+  <div class="panel">${layersHTML()}${drawBox('plan', 'Plan view — drag zones, arrays and objects')}</div>
+  <div class="panel">${drawBox('front', 'Front elevation', 'short')}</div>
+  <div class="panel"><h3>Room objects</h3><p class="sub">LED walls, projection screens, scenic, columns, obstructions, balconies, rigging points, aisles and restricted areas.</p>
+  <div class="scroll"><table><thead><tr><th>Type</th><th>Name</th><th class="n">x</th><th class="n">y</th><th class="n">Width</th><th class="n">Depth</th><th class="n">Bottom</th><th class="n">Top</th><th></th></tr></thead><tbody>
+  ${r.objects.map((o, i) => `<tr class="${ui.sel && ui.sel.id === o.id ? 'sel' : ''}"><td>${F('', `room.objects.${i}.type`, 'sel', { opts: OBJTYPES })}</td><td>${F('', `room.objects.${i}.name`, 'txt')}</td><td>${F('', `room.objects.${i}.x`, 'len')}</td><td>${F('', `room.objects.${i}.y`, 'len')}</td><td>${F('', `room.objects.${i}.w`, 'len')}</td><td>${F('', `room.objects.${i}.dep`, 'len')}</td><td>${F('', `room.objects.${i}.zb`, 'len')}</td><td>${F('', `room.objects.${i}.zt`, 'len')}</td><td><button class="sm danger" data-a="delobj" data-i="${i}">Remove</button></td></tr>`).join('')}
+  </tbody></table></div><div class="actions"><button data-a="addobj">Add object</button></div></div>
+  <div class="panel"><h3>Room issues</h3>${issuesHTML(R.issues.filter(i => i.area === 'Room'))}</div>`;
+};
+const OBJTYPES = [['led', 'LED wall'], ['screen', 'Projection screen'], ['scenic', 'Scenic element'], ['column', 'Column'], ['obstruction', 'Ceiling obstruction'], ['balcony', 'Balcony'], ['rig', 'Rigging point'], ['aisle', 'Emergency / access aisle'], ['restricted', 'Restricted placement area']];
+
+VIEWS.audience = () => {
+  const a = P.audience;
+  return `<h2>Audience Designer</h2><p class="sub">Acoustic calculations target listening areas only. Drag zones in the plan; drag the corner square to resize.</p>
+  <div class="panel"><div class="cards">${card('Calculated capacity', R.capacity.toLocaleString(), TAGS.calc)}${card('Effective (occupancy)', Math.round(R.capacity * (P.env.occupancy || 0) / 100).toLocaleString(), P.env.occupancy + '%')}${card('First row from stage', fL(R.firstRow), TAGS.calc)}${card('Last row from stage wall', fL(R.lastRow), TAGS.calc)}${card('Audience width', fL(R.audW), TAGS.calc)}${card('Sample points', R.pts.length, `grid ${fL(R.spacing)}`)}</div>
+  <div class="grid" style="margin-top:12px">${F('Target capacity', 'audience.target', 'num')}${F('Seated listening height', 'audience.seatH', 'len')}${F('Standing listening height', 'audience.standH', 'len')}${F('Occupancy', 'env.occupancy', 'num', { u: '%' })}</div></div>
+  <div class="panel">${layersHTML()}${drawBox('plan', 'Plan view — audience zones')}</div>
+  <div class="panel"><h3>Zones</h3>${a.zones.map((z, i) => zoneEditor(z, i)).join('')}
+  <div class="actions"><button data-a="addzone">Add zone</button><button data-a="genzones">Generate theater block from target capacity</button></div></div>`;
+};
+function zoneEditor(z, i) {
+  const c = R.caps[i] || {}, S = TD.SEATING[z.type] || TD.SEATING.custom, p = `audience.zones.${i}`;
+  return `<div class="zone ${ui.sel && ui.sel.id === z.id ? 'sel' : ''}"><header><b>${esc(z.name)}</b><span class="num">${c.cap?.toLocaleString() ?? 0} seats${c.rows ? ` · ${c.rows.rows} rows × ${c.rows.seats}` : ''}</span><button class="sm" data-a="dupzone" data-i="${i}">Duplicate</button><button class="sm danger" data-a="delzone" data-i="${i}">Remove</button></header><div class="grid">
+  ${F('Name', p + '.name', 'txt')}${F('Seating', p + '.type', 'sel', { opts: Object.entries(TD.SEATING).map(([k, v]) => [k, v.n]) })}
+  ${F('Left edge x', p + '.x', 'len')}${F('Front edge y', p + '.y', 'len')}${F('Width', p + '.w', 'len')}${F('Depth', p + '.d', 'len')}
+  ${S.rows ? F('Row spacing', p + '.rowSp', 'len') + F('Seat spacing', p + '.seatSp', 'len') + F('Aisle width (total)', p + '.aisle', 'len') : F('Area per person', p + '.dens', 'num', { u: 'm²', ph: String(S.dens) })}
+  ${F('Seating elevation', p + '.elev', 'len')}${F('Rake angle', p + '.rake', 'num', { u: '°' })}${F('Capacity override', p + '.capOverride', 'num', { ph: 'auto' })}
+  ${F('Standing audience', p + '.standing', 'chk')}${F('Balcony', p + '.balcony', 'chk')}${F('Exclude from coverage', p + '.excluded', 'chk')}</div></div>`;
+}
+
+VIEWS.env = () => {
+  const e = P.env, M = P.materials, rt = R.rt;
+  const opt = g => Object.entries(M[g]).map(([k, v]) => [k, v.n]);
+  const bars = rt.applicable ? rt.bands.map(b => `<tr><td class="n">${b.f >= 1000 ? b.f / 1000 + ' k' : b.f}</td><td class="n">${b.alpha.toFixed(3)}</td><td class="n">${b.sabine.toFixed(2)}</td><td class="n">${b.eyring.toFixed(2)}</td><td style="width:40%"><div class="bar"><i style="width:${Math.min(100, b.eyring / 4 * 100)}%;background:${b.eyring > 2 ? 'var(--crit)' : b.eyring > 1.4 ? 'var(--warn)' : 'var(--ok)'}"></i></div></td></tr>`).join('') : '';
+  return `<h2>Acoustic Environment</h2><p class="sub">Statistical reverberation estimate from an editable absorption database. Speech intelligibility (STI) is not calculated — it requires measured or modeled acoustic data.</p>
+  <div class="g2"><div class="panel"><h3>Surfaces</h3><div class="grid">
+  ${F('Indoor event', 'env.indoor', 'chk')}${F('Floor', 'env.floor', 'sel', { opts: opt('floor') })}${F('Stage wall', 'env.walls.stage', 'sel', { opts: opt('wall') })}${F('Rear wall', 'env.walls.rear', 'sel', { opts: opt('wall') })}
+  ${F('Left wall', 'env.walls.left', 'sel', { opts: opt('wall') })}${F('Right wall', 'env.walls.right', 'sel', { opts: opt('wall') })}${F('Ceiling', 'env.ceiling', 'sel', { opts: opt('ceiling') })}
+  ${F('Empty seat type', 'env.seating', 'sel', { opts: [['upholstered', 'Upholstered'], ['hard', 'Hard']] })}</div>
+  <h3 style="margin-top:14px">Conditions</h3><div class="grid">
+  ${F('Temperature', 'env.temp', 'temp')}${F('Relative humidity', 'env.rh', 'num', { u: '%' })}${F('Background noise', 'env.noise', 'num', { u: 'dBA' })}${F('Audience occupancy', 'env.occupancy', 'num', { u: '%' })}
+  ${F('Curtain coverage of walls', 'env.curtainPct', 'num', { u: '%' })}${F('Acoustic treatment of walls', 'env.treatPct', 'num', { u: '%' })}</div>
+  <p class="note info">Speed of sound at ${fD(Un.temp(e.temp, U()), 1)} ${Un.tu(U())}: <span class="num">${R.c.toFixed(1)} m/s (${(R.c / FT).toFixed(0)} ft/s)</span> ${tag('calc')}</p></div>
+  <div class="panel"><h3>Reverberation estimate ${tag('est')}</h3>${rt.applicable ? `<div class="cards">${card('Volume', fV(rt.V))}${card('Surface area', fA(rt.S))}${card('Mid RT (500–1k, Eyring)', rt.mid.toFixed(2) + ' s', '', rt.mid > 2 ? 'crit' : rt.mid > 1.4 ? 'warn' : 'okc')}</div>
+  <div class="scroll" style="margin-top:10px"><table><thead><tr><th class="n">Hz</th><th class="n">Mean α</th><th class="n">Sabine s</th><th class="n">Eyring s</th><th>Eyring</th></tr></thead><tbody>${bars}</tbody></table></div>
+  <h3 style="margin-top:12px">Flags</h3>${issuesHTML(rt.flags.map(f => ({ s: f.s, area: 'Room', t: f.t })))}` : `<p>${esc(rt.note)}</p>`}</div></div>
+  ${rt.applicable ? calcBox('reverberation', [['Inputs', 'Room box L×W×H, surface materials, occupancy, curtain and treatment percentages'], ['Method', 'Sabine T = 0.161V / (A + 4mV); Eyring T = 0.161V / (−S·ln(1−ᾱ) + 4mV). ' + esc(rt.method)], ['Units', 'SI internally (m, m², m³, s)'], ['Assumptions', 'Rectangular envelope; diffuse field; stage, scenic and balconies ignored; audience absorption applied to audience zone floor area and blended by occupancy; curtain = heavy drape, treatment = acoustic panels; air attenuation m at ≈20 °C / 50 % RH (humidity input not yet modeled)'], ['Data source', 'Generic published absorption coefficients (editable below) — not measured'], ['Surfaces', rt.surfaces.map(s => `${esc(s.n)}: ${fA(s.S)}`).join('<br>')], ['Validation', 'Requires measurement or acoustic modeling for design decisions']]) : ''}
+  <details class="calc"><summary>Absorption coefficient database (editable)</summary>${['floor', 'wall', 'ceiling', 'audience'].map(g => `<h3 style="margin-top:12px;text-transform:capitalize">${g}</h3><div class="scroll"><table><thead><tr><th>Material</th>${TD.BANDS.map(b => `<th class="n">${b >= 1000 ? b / 1000 + 'k' : b}</th>`).join('')}</tr></thead><tbody>${Object.entries(M[g]).map(([k, v]) => `<tr><td>${esc(v.n)}</td>${v.a.map((x, i) => `<td style="min-width:64px">${F('', `materials.${g}.${k}.a.${i}`, 'num')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`).join('')}<div class="actions"><button data-a="resetmat">Reset to defaults</button></div></details>`;
+};
+
+VIEWS.library = () => {
+  const L = P.library, f = ui.libFilter;
+  const list = L.map((c, i) => ({ c, i })).filter(({ c }) => (!f.m || c.manufacturer === f.m) && (!f.c || c.category === f.c));
+  const mfrs = [...new Set(L.map(c => c.manufacturer))], cats = [...new Set(L.map(c => c.category))];
+  return `<h2>Speaker Library</h2><p class="sub">Editable equipment database. Entries are starting records requiring verification against current manufacturer documentation. Missing values are never substituted.</p>
+  <div class="note">No record is Manufacturer Verified. A few records carry Unverified Reference values (commonly published figures) so the sample design can run; check every field against the current spec sheet, then set status to Manufacturer Verified with the document revision.</div>
+  <div class="actions"><select id="lfm" style="width:auto"><option value="">All manufacturers</option>${mfrs.map(m => `<option${f.m === m ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>
+  <select id="lfc" style="width:auto"><option value="">All categories</option>${cats.map(m => `<option${f.c === m ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>
+  <button data-a="addcab">Add record</button><button data-a="libexport">Export JSON / CSV</button><button data-a="libimport">Import JSON / CSV</button><button data-a="resetlib">Restore default library</button></div>
+  <div class="panel scroll"><table><thead><tr><th>Manufacturer</th><th>Model</th><th>Category</th><th>Status</th><th>Power</th><th class="n">Weight</th><th class="n">H cov</th><th class="n">Splay</th><th>Data</th><th>Design-ready</th></tr></thead><tbody>
+  ${list.map(({ c, i }) => { const miss = TD.FIELDS.filter(k => !isNum(c[k])).length; const ready = c.category === 'line-array' ? (TD.usableLineArray(c) ? '<span class="tag t-mv">geometry</span>' : `<span class="tag t-miss">needs ${TD.missingFor(c, TD.GEOMETRY_FIELDS).join(', ')}</span>`) : '<span class="tag t-val">Phase 3–4</span>';
+    return `<tr class="click ${ui.libSel === i ? 'sel' : ''}" data-a="libsel" data-i="${i}"><td>${esc(c.manufacturer)}</td><td><b>${esc(c.model)}</b></td><td>${esc(c.category)}</td><td>${esc(c.status)}</td><td>${esc(c.power || '—')}</td><td class="n">${fW(c.weight)}</td><td class="n">${isNum(c.hCov) ? c.hCov + '°' : '—'}</td><td class="n">${isNum(c.splayMax) ? `${c.splayMin ?? 0}–${c.splayMax}°` : '—'}</td><td>${verTag(c.verification)} <small class="num">${TD.FIELDS.length - miss}/${TD.FIELDS.length}</small></td><td>${ready}</td></tr>`; }).join('')}
+  </tbody></table></div>`;
+};
+PROPS.library = () => {
+  const i = ui.libSel, c = P.library[i];
+  if (!c) return '<h3>Record</h3><p class="sub">Select a record to view and edit all fields.</p>';
+  const p = `library.${i}`;
+  const sec = (t, h) => `<h3 style="margin-top:14px">${t}</h3><div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">${h}</div>`;
+  return `<h3>${esc(c.manufacturer)} ${esc(c.model)}</h3>${verTag(c.verification)}<p class="sub" style="margin-top:6px">${esc(c.notes)}</p>
+  <div class="actions"><button class="sm" data-a="dupcab" data-i="${i}">Duplicate</button><button class="sm danger" data-a="delcab" data-i="${i}">Delete</button></div>
+  ${sec('Identification', F('Manufacturer', p + '.manufacturer', 'txt') + F('Model', p + '.model', 'txt') + F('Family', p + '.family', 'txt') + F('Category', p + '.category', 'sel', { opts: [['line-array', 'Line array'], ['subwoofer', 'Subwoofer'], ['point-source', 'Point source / fill'], ['amplifier', 'Amplifier'], ['processor', 'Processor'], ['network', 'Network'], ['accessory', 'Rigging accessory']] }) + F('Current / legacy', p + '.status', 'sel', { opts: [['current', 'Current'], ['legacy', 'Legacy'], ['unknown', 'Unknown']] }) + F('Data status', p + '.verification', 'sel', { opts: [['missing', 'Missing data'], ['reference', 'Unverified reference'], ['user', 'User supplied'], ['verified', 'Manufacturer verified']] }) + F('Documentation URL', p + '.docUrl', 'txt') + F('Doc revision', p + '.docRev', 'txt'))}
+  ${sec('Physical', F('Width', p + '.w', 'len') + F('Height', p + '.h', 'len') + F('Depth', p + '.d', 'len') + F('Weight', p + '.weight', 'wt'))}
+  ${sec('Acoustic', F('Horizontal coverage', p + '.hCov', 'num', { u: '°' }) + F('H coverage options', p + '.hCovOptions', 'list') + F('Vertical coverage', p + '.vCov', 'num', { u: '°' }) + F('Max SPL @1 m', p + '.maxSpl', 'num', { u: 'dB' }) + F('SPL method', p + '.splMethod', 'txt') + F('Low-frequency limit', p + '.freqLow', 'num', { u: 'Hz' }))}
+  ${sec('Array', F('Array type', p + '.arrayType', 'sel', { opts: [['', '—'], ['variable', 'Variable splay'], ['constant', 'Constant curvature']] }) + F('Min splay', p + '.splayMin', 'num', { u: '°' }) + F('Max splay', p + '.splayMax', 'num', { u: '°' }) + F('Splay angle list', p + '.splayAngles', 'list') + F('Max cabinets / array', p + '.maxPerArray', 'num') + F('Fly frame model', p + '.frameModel', 'txt') + F('Fly frame weight', p + '.frameWeight', 'wt'))}
+  ${sec('Electrical', F('Power', p + '.power', 'sel', { opts: [['', '—'], ['passive', 'Passive'], ['self-powered', 'Self-powered']] }) + F('Nominal impedance', p + '.impedance', 'num', { u: 'Ω' }) + F('Cabinets / channel', p + '.cabsPerChannel', 'num') + F('Typical current', p + '.currentTypical', 'num', { u: 'A' }) + F('Max current', p + '.currentMax', 'num', { u: 'A' }) + F('Power connector', p + '.powerConnector', 'txt'))}
+  ${sec('Transport', F('Case type', p + '.caseType', 'txt') + F('Cabinets / case', p + '.cabsPerCase', 'num') + F('Case width', p + '.caseW', 'len') + F('Case height', p + '.caseH', 'len') + F('Case depth', p + '.caseD', 'len') + F('Empty case weight', p + '.caseEmptyWt', 'wt'))}
+  <div style="margin-top:10px">${F('Notes', p + '.notes', 'area')}</div>`;
+};
+
+VIEWS.mains = () => {
+  const d = P.design, M = R.mains, ch = R.chosen;
+  const la = P.library.filter(c => c.category === 'line-array');
+  const mfrs = [...new Set(la.map(c => c.manufacturer))];
+  const arrs = ch ? ch.arrays : [];
+  const manual = d.mode === 'manual';
+  return `<h2>Main Array Designer</h2><p class="sub">Geometric aiming in three dimensions against audience sample points. Cabinet count, splays and trims are preliminary and require validation in manufacturer prediction software.</p>
+  <div class="panel"><div class="grid">
+  ${F('Design mode', 'design.mode', 'sel', { opts: [['auto', 'Automatic (all manufacturers)'], ['mfr', 'Manufacturer-specific'], ['cabinet', 'Cabinet-specific'], ['manual', 'Manual']] })}
+  ${F('Level', 'design.level', 'sel', { opts: [['quick', 'Quick estimate'], ['detailed', 'Detailed design']] })}
+  ${d.mode === 'mfr' ? F('Manufacturer', 'design.manufacturer', 'sel', { opts: mfrs.map(m => [m, m]) }) : ''}
+  ${d.mode === 'cabinet' || manual ? F('Cabinet model', 'design.model', 'sel', { opts: la.map(c => [c.id, `${c.manufacturer} ${c.model}${TD.usableLineArray(c) ? '' : ' (data missing)'}`]) }) : ''}
+  ${F('Configuration', 'design.config', 'sel', { opts: [['LR', 'Left / right'], ['LCR', 'Left / center / right'], ['LR4', 'Four arrays (L/R + sides)'], ['LR6', 'Six arrays (L/R + 2 sides each)']] })}
+  ${F('Array line (y)', 'design.arrayY', 'len')}${F('Offset beyond stage edge', 'design.mainOffset', 'len')}${d.config === 'LR4' || d.config === 'LR6' ? F('Side array spacing', 'design.outerSpacing', 'len') : ''}
+  ${ch && Array.isArray(ch.cab.hCovOptions) ? F('Horizontal pattern', 'design.hCovSel', 'sel', { numeric: true, opts: ch.cab.hCovOptions.map(v => [v, v + '°']) }) : ''}
+  ${F('Event profile', 'profile.id', 'sel', { opts: Object.entries(TD.PROFILES).map(([k, v]) => [k, v.n]) })}
+  </div><div class="grid" style="margin-top:10px">${F('Target continuous SPL', 'profile.cont', 'num', { u: 'dB' + P.profile.w })}${F('Target peak SPL', 'profile.peak', 'num', { u: 'dB' })}${F('Required headroom', 'profile.head', 'num', { u: 'dB' })}${F('Max front-to-back variation', 'profile.fb', 'num', { u: 'dB' })}${F('Max side-to-side variation', 'profile.ss', 'num', { u: 'dB' })}${F('Max acceptable throw', 'profile.throwMax', 'num', { u: 'ft' })}${F('Measurement weighting', 'profile.w', 'sel', { opts: [['A', 'A'], ['C', 'C'], ['Z', 'Z']] })}${F('Low-frequency target', 'profile.low', 'num', { u: 'Hz' })}</div>
+  <p class="note info">Required far-seat capability = target peak + headroom = <b class="num">${M.need} dB</b>. Event profile values are editable starting assumptions.</p></div>
+  ${M.unusable.length ? `<details class="calc"><summary>${M.unusable.length} cabinets excluded — insufficient data</summary><p class="sub" style="margin-top:8px">${M.unusable.map(u => `${esc(u.cab.manufacturer)} ${esc(u.cab.model)} (missing ${u.missing.join(', ')})`).join(' · ')}</p><p class="note">Enter verified height, horizontal coverage and maximum splay in the Speaker Library to include these models.</p></details>` : ''}
+  ${!ch ? `<div class="panel"><h3>No design</h3><p>No cabinet in the selected scope has enough data to calculate a design. Nothing is estimated in its place.</p></div>` : `
+  ${M.evals.length > 1 ? `<div class="panel scroll"><h3>Candidates evaluated</h3><table><thead><tr><th>Model</th><th>Meets constraints</th><th class="n">Cabinets</th><th class="n">Geo coverage</th><th class="n">Weight (cab.)</th><th class="n">Min est. level</th></tr></thead><tbody>${M.evals.map((e, i) => `<tr class="${i === 0 ? 'sel' : ''}"><td>${esc(e.cab.manufacturer)} <b>${esc(e.cab.model)}</b>${i === 0 ? ' <span class="tag t-calc">selected</span>' : ''}</td><td>${e.meets ? '<span class="tag t-mv">yes</span>' : '<span class="tag t-miss">no</span>'}</td><td class="n">${e.totalCab}</td><td class="n">${e.covPct.toFixed(0)}%</td><td class="n">${fW(e.weight)}</td><td class="n">${fD(e.splMin, 0)} dB</td></tr>`).join('')}</tbody></table><p class="sub" style="margin-top:6px">Ranking: meets constraints → geometric coverage (5 % bands) → lowest cabinet weight → fewest cabinets.</p></div>` : ''}
+  <div class="panel scroll"><h3>Array schedule — ${esc(ch.cab.manufacturer)} ${esc(ch.cab.model)} ${verTag(ch.cab.verification)}</h3><table><thead><tr><th>Array</th><th class="n">x</th><th class="n">y</th><th class="n">Azimuth</th><th class="n">Qty</th><th class="n">Range</th><th class="n">Top</th><th class="n">Bottom</th><th class="n">Length</th><th class="n">Site</th><th class="n">Near / far</th><th class="n">Far est.</th><th class="n">Headroom</th><th class="n">Weight</th></tr></thead><tbody>
+  ${arrs.map(a => a.sol ? `<tr><td><b>${esc(a.name)}</b></td><td class="n">${fL(a.x)}</td><td class="n">${fL(a.y)}</td><td class="n">${a.az.toFixed(1)}°${a.azAuto ? '' : '*'}</td><td class="n">${a.sol.n}</td><td class="n">${a.auto ? `${a.auto.nMin ?? '—'}–${a.auto.nMax ?? '—'}` : 'manual'}</td><td class="n">${fL(a.sol.top)}</td><td class="n">${fL(a.sol.bottom)}</td><td class="n">${fL(a.sol.geom.length, 2)}</td><td class="n">${a.sol.tilts[0].toFixed(1)}°</td><td class="n">${fL(a.near, 0)} / ${fL(a.far, 0)}</td><td class="n">${fD(a.farSpl, 0)} dB</td><td class="n">${isNum(a.farSpl) ? (a.farSpl - M.need >= 0 ? '+' : '') + (a.farSpl - M.need).toFixed(0) + ' dB' : '—'}</td><td class="n">${fW(a.cabWeight)}</td></tr>` : `<tr><td>${esc(a.name)}</td><td colspan="13">${esc(a.error)}</td></tr>`).join('')}
+  </tbody></table><p class="sub" style="margin-top:6px">Range = cabinet counts that satisfy splay limits and trim clearances. * = manual azimuth. Far est. = planning estimate ${tag('est')}; headroom vs. ${M.need} dB.</p></div>
+  <div class="panel scroll"><h3>Inter-cabinet splays (top → bottom)</h3><table><thead><tr><th>Array</th>${Array.from({ length: Math.max(...arrs.filter(a => a.sol).map(a => a.sol.n)) }, (_, i) => `<th class="n">${i + 1}</th>`).join('')}</tr></thead><tbody>
+  ${arrs.filter(a => a.sol).map(a => `<tr><td><b>${esc(a.name)}</b><br><small>tilt</small></td>${a.sol.splays.map((s, i) => `<td class="n">${i ? s + '°' : 'site'}<br><small>${a.sol.tilts[i].toFixed(1)}°</small></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <div class="panel"><h3>Per-array overrides</h3><p class="sub">Positions can also be dragged in the plan view. ${manual ? 'Manual mode: set quantity, site angle and splays (comma list, cabinet 1→2 first).' : 'Switch to Manual mode to set quantities and splays.'}</p>
+  ${arrs.map(a => `<div class="zone"><header><b>${esc(a.name)}</b><button class="sm" data-a="clrov" data-id="${a.id}">Reset to automatic</button></header><div class="grid">${F('x', `design.overrides.${a.id}.x`, 'len', { value: a.x })}${F('y', `design.overrides.${a.id}.y`, 'len', { value: a.y })}${F('Azimuth (blank = auto)', `design.overrides.${a.id}.az`, 'num', { u: '°', ph: a.az.toFixed(1) })}${manual ? F('Quantity', `design.overrides.${a.id}.n`, 'num', { ph: '12' }) + F('Site angle (top cabinet)', `design.overrides.${a.id}.site`, 'num', { u: '°' }) + F('Splays', `design.overrides.${a.id}.splays`, 'list') : ''}</div></div>`).join('')}</div>
+  ${calcBox('main array design', [['Inputs', `${R.pts.length} audience sample points (grid ${fL(R.spacing)}), trims, ${P.room.trimLock} trim locked, cabinet height/depth, splay limits, horizontal pattern ${ch.hCov}°`], ['Method', 'Per array: points within the horizontal pattern define near and far horizontal throw. Cabinets are aimed at targets spaced evenly in distance from far (top) to near (bottom); each cabinet axis is aimed from its own acoustic center using full 3-D side-plane geometry (hinged front edges, iterated 10×). Splays are differences between adjacent aim angles, rounded to the nearest listed manufacturer angle. Quantity = smallest count meeting splay limits, trim clearance and far-seat output.'], ['Not used', 'No universal −3 dB/doubling rule; no SPL multiplication by cabinet count; no summing of cabinet vertical dispersion.'], ['Output estimate', 'Incoherent power sum of cabinets as on-axis point sources at published max SPL, inverse-square. Broadband, ignores vertical directivity, coupling, air absorption and room gain. Planning range only.'], ['Assumptions', 'Cabinet depth defaults to 0.5 m if missing; trim = top/bottom of cabinet bodies (frame not included); horizontal pattern treated as a hard wedge.'], ['Data source', `${esc(ch.cab.model)}: ${ch.cab.verification === 'reference' ? 'Unverified reference values' : esc(ch.cab.verification)}`], ['Validation', 'Requires L-Acoustics Soundvision / JBL Line Array Calculator / Meyer MAPP 3D, manufacturer mechanical validation and qualified rigging approval.']])}`}
+  <div class="panel"><h3>Main array issues</h3>${issuesHTML(R.issues.filter(i => /Main|Side|Library/.test(i.area)))}</div>`;
+};
+
+VIEWS.coverage = () => {
+  const ch = R.chosen, arrs = ch ? ch.arrays.filter(a => a.sol) : [];
+  if (!ui.sideArr || !arrs.find(a => a.id === ui.sideArr)) ui.sideArr = arrs[0] ? arrs[0].id : null;
+  const cov = ch ? ch.cov : [], n = cov.length || 1;
+  const nf = cov.filter(c => c.nearField).length, out = cov.filter(c => c.h === 0).length, ov = cov.filter(c => c.g > 1).length;
+  const tm = (P.profile.throwMax || 999) * FT;
+  const dly = ch ? cov.filter(c => arrs.every(a => !TD.inWedge(a, a.hCov, c.pt) || TD.hdist(a, c.pt) > tm)).length : 0;
+  const var_ = ch && isNum(ch.splMax) ? ch.splMax - ch.splMin : null;
+  return `<h2>Coverage Analysis</h2><p class="sub">Geometric coverage and estimated direct-field level at listening height. Never presented as a validated acoustic prediction.</p>
+  <div class="panel"><div class="cards">${card('Geometric coverage', ch ? ch.covPct.toFixed(0) + '%' : '—', TAGS.calc)}${card('Horizontal coverage', ch ? ch.horizPct.toFixed(0) + '%' : '—', TAGS.calc)}${card('Overlap points', ov, (ov / n * 100).toFixed(0) + '%')}${card('Front-fill candidates', nf, 'near-field below vertical aim', nf ? 'warn' : '')}${card('Outfill candidates', out, 'outside horizontal patterns', out ? 'warn' : '')}${card('Delay candidates', dly, 'beyond max throw', dly ? 'warn' : '')}${card('Est. level range', ch && isNum(ch.splMin) ? `${ch.splMin.toFixed(0)}–${ch.splMax.toFixed(0)}` : '—', 'dB peak · ' + TAGS.est)}${card('Est. variation', isNum(var_) ? var_.toFixed(0) + ' dB' : '—', 'planning model · not predicted', 'warn')}</div></div>
+  <div class="panel"><div class="actions"><div class="seg">${[['geo', 'Geometric coverage'], ['spl', 'Estimated direct-field level'], ['var', 'Variation from median']].map(([k, l]) => `<button class="${ui.heat === k ? 'on' : ''}" data-a="heat" data-v="${k}">${l}</button>`).join('')}</div></div>
+  ${layersHTML()}${drawBox('plan', 'Plan view')}${legendHTML()}</div>
+  <div class="panel"><div class="actions"><label class="f row">Side elevation for <select id="sidesel" style="width:auto">${arrs.map(a => `<option value="${a.id}"${a.id === ui.sideArr ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label></div>${drawBox('side', 'Side elevation — along array azimuth')}</div>
+  <div class="panel">${drawBox('front', 'Front elevation', 'short')}</div>
+  <p class="note">Frequency-specific coverage is unavailable: no frequency-dependent directivity data is loaded for any cabinet.</p>`;
+};
+PROPS.room = PROPS.audience = PROPS.coverage = PROPS.dashboard = () => selProps();
+function selProps() {
+  const s = ui.sel;
+  if (s && s.type === 'zone') { const i = zoneIdx(s.id); if (i >= 0) return `<h3>Selected zone</h3>${zoneEditor(P.audience.zones[i], i)}`; }
+  if (s && s.type === 'obj') { const i = objIdx(s.id); if (i >= 0) { const p = `room.objects.${i}`; return `<h3>Selected object</h3><div class="grid" style="grid-template-columns:1fr 1fr">${F('Type', p + '.type', 'sel', { opts: OBJTYPES })}${F('Name', p + '.name', 'txt')}${F('x', p + '.x', 'len')}${F('y', p + '.y', 'len')}${F('Width', p + '.w', 'len')}${F('Depth', p + '.dep', 'len')}${F('Bottom', p + '.zb', 'len')}${F('Top', p + '.zt', 'len')}</div>`; } }
+  if (s && s.type === 'arr' && R.chosen) { const a = R.chosen.arrays.find(x => x.id === s.id); if (a && a.sol) return `<h3>${esc(a.name)}</h3><div class="cards" style="grid-template-columns:1fr 1fr">${card('Cabinets', a.sol.n + ' × ' + esc(R.chosen.cab.model))}${card('Azimuth', a.az.toFixed(1) + '°')}${card('Top trim', fL(a.sol.top))}${card('Bottom trim', fL(a.sol.bottom))}${card('Near throw', fL(a.near, 0))}${card('Far throw', fL(a.far, 0))}${card('Vertical aim span', a.vSpan.toFixed(1) + '°')}${card('Weight (cab.)', fW(a.cabWeight))}</div><h3 style="margin-top:12px">Checks</h3>${issuesHTML(a.checks.map(c => ({ s: c.s, area: '', t: c.t })))}<div class="actions"><a href="#mains">Edit in Main Array Designer</a></div>`; }
+  return `<h3>Design status</h3><p class="sub">Click a zone, array or object in a drawing to edit its properties here.</p>${issuesHTML(R.issues.filter(i => i.s === 'crit').concat(R.issues.filter(i => i.s === 'warn').slice(0, 6)))}`;
+}
+
+VIEWS.rigging = () => {
+  const ch = R.chosen;
+  return `<h2>Rigging and Weight</h2><p class="sub">Partial: cabinet weights only. Fly frames, accessories, hoists, chain and suspended cable are not in the library yet, so total supported load cannot be calculated. No configuration is approved.</p>
+  ${ch ? `<div class="panel scroll"><table><thead><tr><th>Assembly</th><th class="n">Cabinets</th><th class="n">Unit weight</th><th class="n">Cabinet weight</th><th class="n">Fly frame</th><th class="n">Hardware / cable / hoist</th><th class="n">Below-hook load</th><th class="n">Top / bottom</th><th>Point</th></tr></thead><tbody>
+  ${ch.arrays.filter(a => a.sol).map(a => `<tr><td><b>${esc(a.name)}</b></td><td class="n">${a.sol.n}</td><td class="n">${fW(ch.cab.weight)} ${verTag(ch.cab.verification)}</td><td class="n">${fW(a.cabWeight)} ${tag('calc')}</td><td class="n">${fW(a.frameWeight)} ${isNum(a.frameWeight) ? '' : tag('miss')}</td><td class="n">— ${tag('miss')}</td><td class="n">Incomplete ${tag('miss')}</td><td class="n">${fL(a.sol.top)} / ${fL(a.sol.bottom)}</td><td>(${fL(a.x)}, ${fL(a.y)}) ${tag('val')}</td></tr>`).join('')}
+  </tbody></table><p class="note">Do not assume multiple pickup points share load equally. Motor selection (¼, ½, 1, 2 ton or custom) requires complete below-hook data, point capacity and venue approval — planned for Phase 4.</p></div>` : '<div class="panel">No main array design.</div>'}
+  ${planned(4, ['Fly frame and accessory database', 'Suspended cable and chain weights', 'Motor planning by hoist class', 'Per-point load distribution', 'Clearance and venue approval tracking'], ['Fly frame weights and mechanical limits per manufacturer', 'Venue point capacities'])}`;
+};
+VIEWS.inventory = () => {
+  const rows = R.inv;
+  return `<h2>Equipment Inventory</h2><p class="sub">Equipment required to execute the design. No pricing, stock or availability limits. Currently mains only.</p>
+  <div class="panel scroll"><table><thead><tr><th>Category</th><th>Item</th><th class="n">Qty</th><th class="n">Spare</th><th class="n">Total</th><th class="n">Unit wt</th><th class="n">Total wt</th><th>Data</th></tr></thead><tbody>
+  ${rows.map(r => `<tr><td>${esc(r.cat)}</td><td>${esc(r.item)}</td><td class="n">${r.qty}</td><td class="n">${r.spare}</td><td class="n">${r.qty + r.spare}</td><td class="n">${fW(r.unitWt)}</td><td class="n">${isNum(r.unitWt) ? fW(r.unitWt * (r.qty + r.spare)) : '—'}</td><td>${verTag(r.status)}</td></tr>`).join('') || '<tr><td colspan="8">No equipment yet.</td></tr>'}
+  </tbody></table>${F('Main loudspeaker spare %', 'settings.spares.main', 'num', { u: '%' })}</div>
+  ${planned(5, ['Subwoofers, fills, delays', 'Amplifiers and racks', 'Processing, network, fiber', 'Rigging accessories and hoists', 'Cables and multicables', 'Road cases, dollies and covers', 'Grouping by department, location, array, rack, cable and case type'], ['Case data (dimensions, weights, cabinets per case)', 'Accessory part numbers'])}`;
+};
+function planned(ph, feats, data) { return `<div class="planned"><h3>Planned — Phase ${ph}</h3><b style="font-size:12px">Features</b><ul>${feats.map(f => `<li>${esc(f)}</li>`).join('')}</ul>${data ? `<b style="font-size:12px">Manufacturer / venue data required</b><ul>${data.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}</div>`; }
+function gapPreview() {
+  const ch = R.chosen; if (!ch) return '';
+  const cov = ch.cov, nf = cov.filter(c => c.nearField).length, out = cov.filter(c => c.h === 0).length;
+  return `<div class="panel"><h3>Coverage gap preview (from current main design)</h3><div class="cards">${card('Near-field points below main aim', nf, 'front-fill candidates', nf ? 'warn' : '')}${card('Points outside main patterns', out, 'outfill candidates', out ? 'warn' : '')}${card('Speed of sound', R.c.toFixed(1) + ' m/s', 'for delay timing')}</div><p class="sub" style="margin-top:8px">See Coverage Analysis for locations.</p></div>`;
+}
+VIEWS.subs = () => `<h2>Subwoofer Designer</h2><p class="sub">Not yet implemented. No universal sub-to-main ratio will be used.</p>${planned(3, ['Model and quantity from LF target, audience size and room volume', 'L/R stacks, center cluster, distributed stage-front, cardioid, end-fire, flown', 'Footprint, stack height, weight, timing'], ['Frequency-dependent LF output and directivity data', 'Cardioid/end-fire presets'])}`;
+VIEWS.ff = () => `<h2>Front Fill Designer</h2>${gapPreview()}${planned(3, ['Quantity, spacing, mounting height and aiming', 'Stage-lip, floor, stand, pole and scenic-integrated mounting', 'Delay settings from path-length difference', 'Sightline obstruction checks'], ['Point-source coverage and SPL data for fill models'])}`;
+VIEWS.delays = () => `<h2>Outfill and Delay Designer</h2>${gapPreview()}${planned(3, ['Outfill and delay positions from width, depth and throw', 'Trim, aiming, mounting and rigging', 'Initial propagation delay from path-length difference and environmental speed of sound (preliminary — requires on-site alignment)'], ['Fill/delay cabinet data'])}`;
+VIEWS.amps = () => `<h2>Amplification</h2>${R.chosen && R.chosen.cab.power === 'self-powered' ? '<div class="note info">Selected system is self-powered: no external amplifiers. Distributed power and signal will be generated in Phase 4.</div>' : ''}${planned(4, ['Compatible amplifiers and presets', 'Channel allocation table by system (L, R, C, subs, fills, outfills, delays)', 'Spare channels, racks, processing and network control'], ['Cabinets per channel / presets per manufacturer'])}`;
+VIEWS.power = () => `<h2>Electrical Power</h2>${planned(4, ['120 V, 208 V, 120/208 V 3-phase, 230 V and custom services', 'Rated and typical demand, apparent power, branch circuits', 'Phase allocation, reserve, inrush, cables', 'Power schedule by location and circuit'], ['Manufacturer current draw (typical, max, inrush), power factor, linking limits'])}<p class="note">Amplifier output wattage will never be treated as AC consumption. Final distribution requires qualified electrical review.</p>`;
+VIEWS.signal = () => `<h2>Signal and Wiring</h2>${planned(4, ['Interactive signal flow (analog, AES3, Dante, AVB/Milan, fiber)', 'Cable schedules with routing, drops, service loops and standard lengths', 'Primary/redundant network topology'], ['Connector and protocol data per device'])}`;
+VIEWS.truck = () => `<h2>Truck Pack</h2>${planned(5, ['Sprinter to 53 ft trailer and custom vehicles', 'Case counts, packed weight, volume, floor footprint, linear footage', 'Top/side/rear drawings, stacking rules and load sequence'], ['Road case dimensions and weights — bare cabinet dimensions will not be substituted'])}`;
+VIEWS.compare = () => {
+  const E = R.mains.evals;
+  return `<h2>System Comparison</h2><p class="sub">Same room and audience evaluated with each cabinet that has sufficient data in the current mode's scope. Set Main Array Designer to Automatic to compare across manufacturers. No financial comparison.</p>
+  <div class="panel scroll">${E.length ? `<table><thead><tr><th>Metric</th>${E.map(e => `<th>${esc(e.cab.manufacturer)}<br>${esc(e.cab.model)}</th>`).join('')}</tr></thead><tbody>
+  ${[['Data status', e => verTag(e.cab.verification)], ['Main arrays', e => e.arrays.filter(a => a.sol).length], ['Cabinets per array', e => e.arrays.filter(a => a.sol).map(a => a.sol.n).join(' / ')], ['Total main cabinets', e => e.totalCab], ['Geometric coverage', e => e.covPct.toFixed(0) + '%'], ['Est. level range (dB)', e => isNum(e.splMin) ? e.splMin.toFixed(0) + '–' + e.splMax.toFixed(0) : '—'], ['Min far-seat headroom', e => { const h = Math.min(...e.arrays.filter(a => isNum(a.farSpl)).map(a => a.farSpl - e.need)); return isFinite(h) ? h.toFixed(0) + ' dB' : '—'; }], ['Suspended weight (cab.)', e => fW(e.weight)], ['Bottom trim', e => e.arrays.filter(a => a.sol).map(a => fL(a.sol.bottom)).join(' / ')], ['Meets constraints', e => e.meets ? 'Yes' : 'No'], ['Subs / fills / delays', () => 'Phase 3'], ['Amps / power / truck', () => 'Phase 4–5']].map(([k, fn]) => `<tr><td>${k}</td>${E.map(e => `<td class="n">${fn(e)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : 'No cabinets with sufficient data.'}</div>`;
+};
+VIEWS.reports = () => `<h2>Reports and Export</h2><p class="sub">${canDownload ? 'File and copy exports.' : 'Copy-based exports (this page cannot start file downloads).'} PDF, Excel, PNG/SVG and DXF reports are planned for Phase 6.</p>
+  <div class="panel"><h3>Validation handoff</h3><p class="sub">Room geometry, audience coordinates, proposed speaker positions, trims and configurations for entry into Soundvision, JBL Line Array Calculator or MAPP 3D. No direct integration is claimed.</p><div class="actions">${dlBtn('dlhandoff', 'Download handoff JSON')}${dlBtn('dlsummary', 'Download text summary')}<button data-a="handoff">Copy handoff JSON</button><button data-a="summary">Copy text summary</button><button data-a="export">Project JSON</button></div></div>
+  ${planned(6, ['Executive summary, design report, schedules, pull sheet, truck manifest, validation checklist', 'PDF, CSV, Excel, PNG, SVG, DXF exports'], null)}`;
+VIEWS.settings = () => {
+  const s = P.settings, T = ui.tests;
+  const all = readAll();
+  return `<h2>Application Settings</h2><div class="g2"><div class="panel"><h3>Preferences</h3><div class="grid">
+  ${F('Units', 'settings.units', 'sel', { opts: [['imperial', 'Imperial'], ['metric', 'Metric']] })}${F('Theme', 'settings.theme', 'sel', { opts: [['dark', 'Dark'], ['light', 'Light']] })}
+  ${F('Quick grid spacing', 'settings.gridQuick', 'len')}${F('Detailed grid spacing', 'settings.gridFine', 'len')}${F('Snap to grid', 'settings.snap', 'chk')}${F('Snap step', 'settings.snapStep', 'len')}
+  ${F('Cabinet search cap (when mfr max unknown)', 'settings.capN', 'num')}</div>
+  <h3 style="margin-top:14px">Spares by category</h3><div class="grid">${Object.keys(s.spares).map(k => F(k, `settings.spares.${k}`, 'num', { u: '%' })).join('')}</div></div>
+  <div class="panel"><h3>Projects in this browser</h3><div class="scroll"><table><tbody>${Object.values(all).map(p => `<tr><td><b>${esc(p.meta?.project)}</b><br><small>Rev ${esc(p.meta?.rev)} · ${esc((p.saved || '').slice(0, 16).replace('T', ' '))}</small></td><td class="n">${p.id === P.id ? 'open' : `<button class="sm" data-a="open" data-id="${esc(p.id)}">Open</button> <button class="sm danger" data-a="delproj" data-id="${esc(p.id)}">Delete</button>`}</td></tr>`).join('') || '<tr><td>None saved yet.</td></tr>'}</tbody></table></div>
+  <div class="actions"><button data-a="newdemo">New from sample</button><button data-a="saveas">Duplicate current</button></div>
+  ${storageOK ? '' : '<p class="note">Browser storage is unavailable here. Use Export to keep a copy of your project.</p>'}</div></div>
+  <div class="panel"><h3>Automated calculation tests</h3><div class="actions"><button class="pri" data-a="tests">Run tests</button></div>${T ? `<p class="num">${T.filter(t => t.pass).length}/${T.length} passed</p><div class="scroll"><table><tbody>${T.map(t => `<tr><td><i class="dot ${t.pass ? 'ok' : 'crit'}" style="display:inline-block"></i> ${esc(t.n)}</td><td class="n">${esc(t.d)}</td></tr>`).join('')}</tbody></table></div>` : ''}</div>`;
+};
+
+/* ---------- Drawings ---------- */
+const COL = { main: 'var(--main)', side: 'var(--out)', sub: 'var(--sub)' };
+function fitVB(dw) {
+  const g = R.geo, m = Math.max(g.across, g.depth) * 0.05;
+  if (dw === 'plan') return [-g.across / 2 - m, -m, g.across + 2 * m, g.depth + 2 * m];
+  if (dw === 'front') return [-g.across / 2 - m, -(P.room.ceiling + m), g.across + 2 * m, P.room.ceiling + 2 * m];
+  const A = sideArr(); const far = A ? A.far + 3 : g.depth;
+  const back = A ? -(A.y + 2) : -5;
+  return [back - m * .3, -(P.room.ceiling + m * .6), far - back + m * .6, P.room.ceiling + m * 1.2];
+}
+function sideArr() { const ch = R.chosen; if (!ch) return null; return ch.arrays.find(a => a.id === ui.sideArr && a.sol) || ch.arrays.find(a => a.sol) || null; }
+function hydrate() {
+  document.querySelectorAll('.draw').forEach(c => {
+    const dw = c.dataset.dw, svg = c.querySelector('svg');
+    // Fit viewBox to container aspect
+    let vb = ui.vb[dw] || fitVB(dw);
+    const W = c.clientWidth || 800, H = c.clientHeight || 400;
+    if (!ui.vb[dw]) { const ar = W / H, [x, y, w, h] = vb; if (w / h < ar) { const nw = h * ar; vb = [x - (nw - w) / 2, y, nw, h]; } else { const nh = w / ar; vb = [x, y - (nh - h) / 2, w, nh]; } }
+    svg.setAttribute('viewBox', vb.join(' '));
+    svg.dataset.k = (vb[2] / W).toString();
+    svg.innerHTML = dw === 'plan' ? drawPlan(vb, W) : dw === 'side' ? drawSide(vb, W) : drawFront(vb, W);
+  });
+}
+function grid(vb, step, flip) {
+  const [x, y, w, h] = vb; let s = '';
+  const x0 = Math.floor(x / step) * step, y0 = Math.floor(y / step) * step;
+  for (let gx = x0; gx < x + w; gx += step) s += `<line x1="${gx}" y1="${y}" x2="${gx}" y2="${y + h}"/>`;
+  for (let gy = y0; gy < y + h; gy += step) s += `<line x1="${x}" y1="${gy}" x2="${x + w}" y2="${gy}"/>`;
+  return `<g stroke="var(--line)" stroke-width="${w / 1600}" opacity=".55">${s}</g>`;
+}
+function heatColor(c, ch) {
+  if (ui.heat === 'geo') return c.h === 0 ? '#ef4444' : c.g === 0 ? '#f59e0b' : c.g > 1 ? '#3b82f6' : '#22c55e';
+  if (!isNum(c.spl)) return '#6b7280';
+  if (ui.heat === 'spl') { const d = c.spl - ch.need; return d < -10 ? '#ef4444' : d < 0 ? '#f59e0b' : d < 10 ? '#22c55e' : '#3b82f6'; }
+  const med = ch._med; const d = Math.abs(c.spl - med); return d <= 3 ? '#22c55e' : d <= 6 ? '#f59e0b' : '#ef4444';
+}
+function drawPlan(vb, W) {
+  const g = R.geo, r = P.room, L = ui.layers, k = vb[2] / W, fs = 12 * k, sw = 1.2 * k, ch = R.chosen;
+  let s = '';
+  if (L.grid) s += grid(vb, U() === 'imperial' ? 10 * FT : 5);
+  s += `<rect x="${-g.across / 2}" y="0" width="${g.across}" height="${g.depth}" fill="none" stroke="var(--ink)" stroke-width="${sw * 2}"/>`;
+  s += `<rect x="${-r.stageW / 2}" y="0" width="${r.stageW}" height="${r.stageD}" fill="var(--pan2)" stroke="var(--mut)" stroke-width="${sw}"/>`;
+  if (L.labels) s += `<text x="0" y="${r.stageD / 2}" font-size="${fs}" fill="var(--mut)" text-anchor="middle">STAGE ${fL(r.stageW, 0)} × ${fL(r.stageD, 0)}</text>`;
+  if (L.zones) P.audience.zones.forEach(z => {
+    const sel = ui.sel && ui.sel.id === z.id;
+    s += `<g data-drag="zone:${z.id}" style="cursor:move"><rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.d}" fill="var(--aud)" fill-opacity="${z.excluded ? .05 : .14}" stroke="${sel ? 'var(--main)' : 'var(--aud)'}" stroke-dasharray="${z.excluded ? 4 * k + ' ' + 3 * k : ''}" stroke-width="${sel ? sw * 2 : sw}"/>`;
+    if (L.labels) s += `<text x="${z.x + 6 * k}" y="${z.y + fs * 1.3}" font-size="${fs}" fill="var(--mut)">${esc(z.name)} · ${(R.caps.find(c => c.id === z.id) || {}).cap || 0}</text>`;
+    s += `</g><rect data-drag="zres:${z.id}" x="${z.x + z.w - 5 * k}" y="${z.y + z.d - 5 * k}" width="${10 * k}" height="${10 * k}" fill="var(--main)" style="cursor:nwse-resize"/>`;
+  });
+  if (L.points && ch) {
+    if (ui.heat === 'var') { const v = ch.cov.map(c => c.spl).filter(isNum).sort((a, b) => a - b); ch._med = v[Math.floor(v.length / 2)]; }
+    const ps = R.spacing * 0.8;
+    s += `<g pointer-events="none">${ch.cov.map(c => `<rect x="${c.pt.x - ps / 2}" y="${c.pt.y - ps / 2}" width="${ps}" height="${ps}" fill="${heatColor(c, ch)}" fill-opacity=".55"/>`).join('')}</g>`;
+  }
+  if (L.objects) (r.objects || []).forEach(o => {
+    const col = o.type === 'rig' ? 'var(--rig)' : o.type === 'led' || o.type === 'screen' ? 'var(--sig)' : o.type === 'restricted' || o.type === 'aisle' ? 'var(--crit)' : 'var(--mut)';
+    if (o.type === 'rig') s += `<g data-drag="obj:${o.id}" style="cursor:move"><circle cx="${o.x}" cy="${o.y}" r="${5 * k}" fill="none" stroke="${col}" stroke-width="${sw * 1.5}"/><path d="M${o.x - 4 * k} ${o.y - 4 * k}L${o.x + 4 * k} ${o.y + 4 * k}M${o.x + 4 * k} ${o.y - 4 * k}L${o.x - 4 * k} ${o.y + 4 * k}" stroke="${col}" stroke-width="${sw}"/></g>`;
+    else s += `<g data-drag="obj:${o.id}" style="cursor:move"><rect x="${o.x - o.w / 2}" y="${o.y - (o.dep || .3) / 2}" width="${o.w}" height="${Math.max(o.dep || .3, 3 * k)}" fill="${col}" fill-opacity="${o.type === 'aisle' || o.type === 'restricted' ? .12 : .6}" stroke="${col}" stroke-width="${sw}"/>${L.labels ? `<text x="${o.x}" y="${o.y - (o.dep || .3) / 2 - 4 * k}" font-size="${fs * .85}" fill="${col}" text-anchor="middle">${esc(o.name)}</text>` : ''}</g>`;
+  });
+  const f = r.foh; s += `<g data-drag="foh" style="cursor:move"><rect x="${f.x - f.w / 2}" y="${f.y - f.d / 2}" width="${f.w}" height="${f.d}" fill="var(--sig)" fill-opacity=".15" stroke="var(--sig)" stroke-width="${sw}"/><text x="${f.x}" y="${f.y + fs * .35}" font-size="${fs}" fill="var(--sig)" text-anchor="middle">FOH</text></g>`;
+  if (ch) ch.arrays.forEach(a => {
+    const col = COL[a.role] || COL.main, rr = a.far || g.depth * .6, h2 = TD.rad(a.hCov / 2), az = TD.rad(a.az);
+    if (L.wedges && a.sol) { const p1 = [a.x + Math.sin(az - h2) * rr, a.y + Math.cos(az - h2) * rr], p2 = [a.x + Math.sin(az + h2) * rr, a.y + Math.cos(az + h2) * rr]; s += `<path d="M${a.x} ${a.y}L${p1[0]} ${p1[1]}A${rr} ${rr} 0 0 0 ${p2[0]} ${p2[1]}Z" fill="${col}" fill-opacity=".07" stroke="${col}" stroke-opacity=".6" stroke-width="${sw}" pointer-events="none"/><line x1="${a.x}" y1="${a.y}" x2="${a.x + Math.sin(az) * rr * .25}" y2="${a.y + Math.cos(az) * rr * .25}" stroke="${col}" stroke-width="${sw * 1.5}" pointer-events="none"/>`; }
+    const w = ch.cab.w || 1, dpt = ch.cab.d || .5, sel = ui.sel && ui.sel.id === a.id;
+    s += `<g data-drag="arr:${a.id}" style="cursor:move" transform="rotate(${-a.az} ${a.x} ${a.y})"><rect x="${a.x - w / 2}" y="${a.y - dpt}" width="${w}" height="${dpt}" fill="${col}" stroke="${sel ? 'var(--hi)' : col}" stroke-width="${sw * (sel ? 2.5 : 1)}"/></g>`;
+    if (L.labels) s += `<text x="${a.x}" y="${a.y - dpt - 5 * k}" font-size="${fs}" fill="${col}" text-anchor="middle" font-weight="600">${esc(a.name)}${a.sol ? ' · ' + a.sol.n : ''}</text>`;
+  });
+  if (L.dims) {
+    const y0 = g.depth + 14 * k, x0 = g.across / 2 + 14 * k;
+    s += `<g stroke="var(--mut)" stroke-width="${sw}" fill="var(--mut)" font-size="${fs}"><line x1="${-g.across / 2}" y1="${y0}" x2="${g.across / 2}" y2="${y0}"/><text x="0" y="${y0 + fs * 1.2}" text-anchor="middle" stroke="none">${fL(g.across, 0)}</text><line x1="${x0}" y1="0" x2="${x0}" y2="${g.depth}"/><text x="${x0 + 4 * k}" y="${g.depth / 2}" stroke="none">${fL(g.depth, 0)}</text>${R.firstRow !== null ? `<text x="${-g.across / 2 + 4 * k}" y="${r.stageD + R.firstRow / 2 + fs * .3}" stroke="none">1st row ${fL(R.firstRow, 0)}</text>` : ''}</g>`;
+  }
+  return s;
+}
+function drawSide(vb, W) {
+  const A = sideArr(), r = P.room, k = vb[2] / W, fs = 12 * k, sw = 1.2 * k;
+  if (!A) return `<text x="${vb[0] + vb[2] / 2}" y="${vb[1] + vb[3] / 2}" font-size="${fs}" fill="var(--mut)" text-anchor="middle">No main array design</text>`;
+  const ch = R.chosen, s0 = A.sol, cz = Math.cos(TD.rad(A.az)) || 1;
+  let s = ui.layers.grid ? grid(vb, U() === 'imperial' ? 5 * FT : 2) : '';
+  const X0 = vb[0], X1 = vb[0] + vb[2];
+  const hl = (z, col, lab, dash) => `<line x1="${X0}" y1="${-z}" x2="${X1}" y2="${-z}" stroke="${col}" stroke-width="${sw}" ${dash ? `stroke-dasharray="${6 * k} ${4 * k}"` : ''}/><text x="${X0 + 6 * k}" y="${-z - 4 * k}" font-size="${fs}" fill="${col}">${lab}</text>`;
+  s += hl(0, 'var(--ink)', 'Floor 0') + hl(r.ceiling, 'var(--mut)', `Ceiling ${fL(r.ceiling)}`, 1) + hl(r.rigHeight, 'var(--rig)', `Rigging ${fL(r.rigHeight)}`, 1);
+  const ub = -A.y / cz, uf = (r.stageD - A.y) / cz;
+  s += `<rect x="${ub}" y="${-r.stageH}" width="${uf - ub}" height="${r.stageH}" fill="var(--pan2)" stroke="var(--mut)" stroke-width="${sw}"/><text x="${(ub + uf) / 2}" y="${-r.stageH - 4 * k}" font-size="${fs}" fill="var(--mut)" text-anchor="middle">Stage ${fL(r.stageH)}</text>`;
+  // audience listening points in this array's horizontal pattern
+  const pts = R.pts.filter(p => TD.inWedge(A, A.hCov, p));
+  s += `<g fill="var(--aud)" opacity=".7">${pts.map(p => `<circle cx="${TD.hdist(A, p)}" cy="${-p.z}" r="${2 * k}"/>`).join('')}</g>`;
+  s += `<line x1="${A.near}" y1="${-A.nearPt.z}" x2="${A.far}" y2="${-A.farPt.z}" stroke="var(--aud)" stroke-width="${sw * 2}"/><text x="${A.far}" y="${-A.farPt.z + fs * 1.4}" font-size="${fs}" fill="var(--mut)" text-anchor="end">Listening plane · far ${fL(A.far, 0)}</text><text x="${A.near}" y="${-A.nearPt.z + fs * 1.4}" font-size="${fs}" fill="var(--mut)">near ${fL(A.near, 0)}</text>`;
+  // aim rays
+  s += `<g stroke="var(--main)" stroke-width="${sw * .8}" opacity=".45" stroke-dasharray="${3 * k} ${3 * k}">${s0.geom.boxes.map((b, i) => `<line x1="${b.center.u}" y1="${-b.center.z}" x2="${s0.aimR[i]}" y2="${-s0.aimZ[i]}"/>`).join('')}</g>`;
+  // coverage boundary rays
+  const ray = (b, t, col) => { const tr = TD.rad(t), L2 = Math.sin(tr) > 0.01 ? Math.min(A.far * 1.2, b.center.z / Math.sin(tr)) : A.far * 1.2; return `<line x1="${b.center.u}" y1="${-b.center.z}" x2="${b.center.u + Math.cos(tr) * L2}" y2="${-(b.center.z - Math.sin(tr) * L2)}" stroke="${col}" stroke-width="${sw}"/>`; };
+  const bt = s0.geom.boxes[0], bb = s0.geom.boxes[s0.n - 1];
+  s += ray(bt, s0.tilts[0] - 1, 'var(--ok)') + ray(bb, s0.tilts[s0.n - 1] + (isNum(ch.cab.vCov) ? ch.cab.vCov / 2 : 5), 'var(--warn)');
+  // cabinets
+  s += s0.geom.boxes.map(b => `<polygon points="${b.corners.map(c => `${c.u},${-c.z}`).join(' ')}" fill="var(--main)" fill-opacity=".85" stroke="var(--field)" stroke-width="${sw * .6}"/>`).join('');
+  // trims
+  const tx = Math.min(...s0.geom.boxes.flatMap(b => b.corners.map(c => c.u))) - 8 * k;
+  s += `<g stroke="var(--rig)" stroke-width="${sw}" fill="var(--rig)" font-size="${fs}"><line x1="${tx - 20 * k}" y1="${-s0.top}" x2="${tx + 20 * k}" y2="${-s0.top}"/><line x1="${tx - 20 * k}" y1="${-s0.bottom}" x2="${tx + 20 * k}" y2="${-s0.bottom}"/><line x1="${tx}" y1="${-s0.top}" x2="${tx}" y2="${-s0.bottom}"/><text stroke="none" x="${tx - 24 * k}" y="${-s0.top + fs * .35}" text-anchor="end">Top ${fL(s0.top)}</text><text stroke="none" x="${tx - 24 * k}" y="${-s0.bottom + fs * .35}" text-anchor="end">Bottom ${fL(s0.bottom)}</text></g>`;
+  s += `<text x="${bt.center.u + 12 * k}" y="${-s0.top - 8 * k}" font-size="${fs}" fill="var(--main)" font-weight="600">${esc(A.name)}: ${s0.n} × ${esc(ch.cab.model)} · site ${s0.tilts[0].toFixed(1)}° · span ${A.vSpan.toFixed(1)}°</text>`;
+  return s;
+}
+function drawFront(vb, W) {
+  const g = R.geo, r = P.room, k = vb[2] / W, fs = 12 * k, sw = 1.2 * k, ch = R.chosen;
+  let s = ui.layers.grid ? grid(vb, U() === 'imperial' ? 10 * FT : 5) : '';
+  s += `<rect x="${-g.across / 2}" y="${-r.ceiling}" width="${g.across}" height="${r.ceiling}" fill="none" stroke="var(--ink)" stroke-width="${sw * 2}"/><line x1="${-g.across / 2}" y1="${-r.rigHeight}" x2="${g.across / 2}" y2="${-r.rigHeight}" stroke="var(--rig)" stroke-dasharray="${6 * k} ${4 * k}" stroke-width="${sw}"/>`;
+  s += `<rect x="${-r.stageW / 2}" y="${-r.stageH}" width="${r.stageW}" height="${r.stageH}" fill="var(--pan2)" stroke="var(--mut)" stroke-width="${sw}"/>`;
+  (r.objects || []).filter(o => ['led', 'screen', 'scenic', 'column', 'balcony', 'obstruction'].includes(o.type)).forEach(o => { s += `<rect x="${o.x - o.w / 2}" y="${-o.zt}" width="${o.w}" height="${Math.max(o.zt - o.zb, 2 * k)}" fill="var(--sig)" fill-opacity=".25" stroke="var(--sig)" stroke-width="${sw}"/><text x="${o.x}" y="${-o.zt - 4 * k}" font-size="${fs * .85}" fill="var(--sig)" text-anchor="middle">${esc(o.name)}</text>`; });
+  (r.objects || []).filter(o => o.type === 'rig').forEach(o => { s += `<path d="M${o.x - 5 * k} ${-o.zb - 8 * k}L${o.x + 5 * k} ${-o.zb - 8 * k}L${o.x} ${-o.zb}Z" fill="var(--rig)"/>`; });
+  if (ch) ch.arrays.filter(a => a.sol).forEach(a => {
+    const w = ch.cab.w || 1, col = COL[a.role] || COL.main;
+    s += `<rect x="${a.x - w / 2}" y="${-a.sol.top}" width="${w}" height="${a.sol.top - a.sol.bottom}" fill="${col}" fill-opacity=".85"/>`;
+    s += `<text x="${a.x}" y="${-a.sol.bottom + fs * 1.3}" font-size="${fs * .85}" fill="${col}" text-anchor="middle">${esc(a.name)} ${fL(a.sol.bottom)}–${fL(a.sol.top)}</text>`;
+  });
+  if (ch && ch.arrays.length > 1) { const a1 = ch.arrays[0], a2 = ch.arrays[ch.arrays.length - 1]; s += `<g stroke="var(--mut)" stroke-width="${sw}" font-size="${fs}" fill="var(--mut)"><line x1="${a1.x}" y1="${8 * k}" x2="${a2.x}" y2="${8 * k}"/><text stroke="none" x="${(a1.x + a2.x) / 2}" y="${8 * k + fs * 1.2}" text-anchor="middle">Array spacing ${fL(Math.abs(a2.x - a1.x), 0)}</text></g>`; }
+  return s;
+}
+
+/* ---------- Drawing interaction: zoom, pan, drag, select ---------- */
+function curVB(c) { return c.querySelector('svg').getAttribute('viewBox').split(' ').map(Number); }
+function zoom(c, f, cx, cy) {
+  const vb = curVB(c), svg = c.querySelector('svg'), rect = svg.getBoundingClientRect();
+  const px = cx === undefined ? .5 : (cx - rect.left) / rect.width, py = cy === undefined ? .5 : (cy - rect.top) / rect.height;
+  const nw = vb[2] * f, nh = vb[3] * f;
+  ui.vb[c.dataset.dw] = [vb[0] + (vb[2] - nw) * px, vb[1] + (vb[3] - nh) * py, nw, nh];
+  hydrateOne(c);
+}
+function hydrateOne(c) {
+  const dw = c.dataset.dw, svg = c.querySelector('svg'), vb = ui.vb[dw]; if (!vb) return hydrate();
+  svg.setAttribute('viewBox', vb.join(' '));
+  const W = c.clientWidth || 800;
+  svg.innerHTML = dw === 'plan' ? drawPlan(vb, W) : dw === 'side' ? drawSide(vb, W) : drawFront(vb, W);
+}
+document.addEventListener('wheel', e => { const c = e.target.closest('.draw'); if (!c) return; e.preventDefault(); zoom(c, e.deltaY > 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
+let drag = null;
+function svgXY(svg, e) { const m = svg.getScreenCTM().inverse(); const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m); return { x: p.x, y: p.y }; }
+const snap = v => P.settings.snap ? Math.round(v / P.settings.snapStep) * P.settings.snapStep : v;
+document.addEventListener('pointerdown', e => {
+  const c = e.target.closest('.draw'); if (!c || e.target.closest('.dtools')) return;
+  const svg = c.querySelector('svg'), t = e.target.closest('[data-drag]');
+  ui.vb[c.dataset.dw] = curVB(c);
+  const start = svgXY(svg, e);
+  drag = { c, svg, t: c.dataset.dw === 'plan' && t ? t.dataset.drag : null, start, sx: e.clientX, sy: e.clientY, vb: curVB(c), moved: false, orig: null };
+  if (drag.t) {
+    const [kind, id] = drag.t.split(':');
+    if (kind === 'zone' || kind === 'zres') { const z = P.audience.zones[zoneIdx(id)]; drag.orig = { x: z.x, y: z.y, w: z.w, d: z.d }; }
+    if (kind === 'obj') { const o = P.room.objects[objIdx(id)]; drag.orig = { x: o.x, y: o.y }; }
+    if (kind === 'arr') { const a = R.chosen.arrays.find(a => a.id === id); drag.orig = { x: a.x, y: a.y }; }
+    if (kind === 'foh') drag.orig = { x: P.room.foh.x, y: P.room.foh.y };
+  }
+  c.setPointerCapture(e.pointerId);
+});
+let raf = 0;
+document.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > 3) drag.moved = true;
+  if (!drag.moved) return;
+  if (!drag.t) {
+    const r = drag.svg.getBoundingClientRect(), kx = drag.vb[2] / r.width, ky = drag.vb[3] / r.height;
+    ui.vb[drag.c.dataset.dw] = [drag.vb[0] - (e.clientX - drag.sx) * kx, drag.vb[1] - (e.clientY - drag.sy) * ky, drag.vb[2], drag.vb[3]];
+    drag.svg.setAttribute('viewBox', ui.vb[drag.c.dataset.dw].join(' '));
+    return;
+  }
+  const p = svgXY(drag.svg, e), dx = p.x - drag.start.x, dy = p.y - drag.start.y, [kind, id] = drag.t.split(':'), o = drag.orig;
+  if (kind === 'zone') { const z = P.audience.zones[zoneIdx(id)]; z.x = snap(o.x + dx); z.y = snap(o.y + dy); }
+  if (kind === 'zres') { const z = P.audience.zones[zoneIdx(id)]; z.w = Math.max(1, snap(o.w + dx)); z.d = Math.max(1, snap(o.d + dy)); }
+  if (kind === 'obj') { const ob = P.room.objects[objIdx(id)]; ob.x = snap(o.x + dx); ob.y = snap(o.y + dy); }
+  if (kind === 'foh') { P.room.foh.x = snap(o.x + dx); P.room.foh.y = snap(o.y + dy); }
+  if (kind === 'arr') { const ov = P.design.overrides[id] = P.design.overrides[id] || {}; ov.x = snap(o.x + dx); ov.y = snap(o.y + dy); }
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { R = TD.compute(P); hydrateOne(drag ? drag.c : document.querySelector('.draw')); });
+});
+document.addEventListener('pointerup', () => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (d.t) {
+    const [kind, id] = d.t.split(':');
+    ui.sel = kind === 'foh' ? null : { type: kind === 'zres' ? 'zone' : kind, id };
+    if (d.moved) commit(); else render();
+  } else if (!d.moved) { ui.sel = null; render(); }
+});
+
+/* ---------- Actions ---------- */
+const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+const canDownload = !inFrame;
+const fname = ext => (P.meta.project || 'project').replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '_') + '_Rev' + (P.meta.rev || '') + ext;
+function download(name, text, mime) { const u = URL.createObjectURL(new Blob([text], { type: mime })); const l = document.createElement('a'); l.href = u; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); toast('Saved ' + name); }
+const dlBtn = (a, l) => canDownload ? `<button class="pri" data-a="${a}">${l}</button>` : '';
+function modal(html) { $('#modal .box').innerHTML = html; $('#modal').classList.add('on'); }
+function closeModal() { $('#modal').classList.remove('on'); }
+async function copy(text, what) { try { await navigator.clipboard.writeText(text); toast(what + ' copied to clipboard'); } catch (e) { modal(`<h3>${esc(what)}</h3><p class="sub">Clipboard unavailable — select and copy.</p><textarea readonly>${esc(text)}</textarea><div class="actions"><button data-a="close">Close</button></div>`); } }
+function handoff() {
+  const ch = R.chosen;
+  return JSON.stringify({ type: 'TD Audio Designer validation handoff', note: 'Preliminary positions for entry into manufacturer prediction software. Not validated.', project: P.meta, units: 'metres, degrees; x across room (0 = centerline), y from stage wall, z AFF',
+    room: { length: P.room.length, width: P.room.width, ceiling: P.room.ceiling, rigHeight: P.room.rigHeight, stage: { w: P.room.stageW, d: P.room.stageD, h: P.room.stageH, location: P.room.stageLoc } },
+    audience: P.audience.zones.filter(z => !z.excluded).map(z => ({ name: z.name, x0: z.x, y0: z.y, x1: z.x + z.w, y1: z.y + z.d, listeningZ0: TD.samplePoints({ audience: { ...P.audience, zones: [z] } }, 1e9)[0]?.z, rake: z.rake || 0 })),
+    arrays: ch ? ch.arrays.filter(a => a.sol).map(a => ({ name: a.name, manufacturer: ch.cab.manufacturer, model: ch.cab.model, dataStatus: ch.cab.verification, x: +a.x.toFixed(3), y: +a.y.toFixed(3), azimuth: +a.az.toFixed(2), quantity: a.sol.n, topTrim: +a.sol.top.toFixed(3), bottomTrim: +a.sol.bottom.toFixed(3), siteAngle: +a.sol.tilts[0].toFixed(2), splays: a.sol.splays.slice(1), horizontalPattern: a.hCov })) : [] }, null, 2);
+}
+function summaryText() {
+  const ch = R.chosen, m = P.meta;
+  return [`TD AUDIO DESIGNER — ${m.project} (Rev ${m.rev})`, `${m.event} · ${m.venue} ${m.room}`, `Room ${fL(P.room.length, 0)} × ${fL(P.room.width, 0)} × ${fL(P.room.ceiling, 0)}; capacity ${R.capacity}`,
+    ch ? `System: ${ch.cab.manufacturer} ${ch.cab.model} (${ch.cab.verification} data)` : 'System: none', ...(ch ? ch.arrays.filter(a => a.sol).map(a => `  ${a.name}: ${a.sol.n} cab, top ${fL(a.sol.top)}, bottom ${fL(a.sol.bottom)}, site ${a.sol.tilts[0].toFixed(1)}°, splays ${a.sol.splays.slice(1).join('/')}`) : []),
+    ch && isNum(ch.weight) ? `Cabinet weight (mains): ${fW(ch.weight)} — frames/hardware not included` : '', 'Issues:', ...R.issues.map(i => `  [${i.s.toUpperCase()}] ${i.area}: ${i.t}`), 'PRELIMINARY — REQUIRES ENGINEERING VALIDATION'].filter(Boolean).join('\n');
+}
+document.addEventListener('click', e => {
+  if (e.target.id === 'modal') return closeModal();
+  const z = e.target.closest('[data-z]'); if (z) { const c = z.closest('.draw'); if (z.dataset.z === 'fit') { delete ui.vb[c.dataset.dw]; hydrate(); } else zoom(c, z.dataset.z === 'in' ? 1 / 1.3 : 1.3); return; }
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a, i = +b.dataset.i;
+  const A = {
+    nav: () => { ui.nav = !ui.nav; render(); }, mnav: () => { ui.mopen = !ui.mopen; render(); },
+    units: () => { P.settings.units = b.dataset.v; commit(); }, theme: () => { P.settings.theme = b.dataset.v; commit(); },
+    heat: () => { ui.heat = b.dataset.v; render(); },
+    addobj: () => { P.room.objects.push({ id: TD.uid(), type: 'scenic', name: 'New object', x: 0, y: P.room.stageD + 3, w: 3, dep: 1, zb: 0, zt: 3 }); commit(); },
+    delobj: () => { P.room.objects.splice(i, 1); commit(); },
+    addzone: () => { P.audience.zones.push({ id: TD.uid(), name: 'Zone ' + (P.audience.zones.length + 1), type: 'theater', x: -5, y: P.room.stageD + 5, w: 10, d: 10, rowSp: .9144, seatSp: .508, aisle: 0, elev: 0, rake: 0, excluded: false }); commit(); },
+    dupzone: () => { const z = JSON.parse(JSON.stringify(P.audience.zones[i])); z.id = TD.uid(); z.name += ' copy'; z.x += 2; z.y += 2; P.audience.zones.push(z); commit(); },
+    delzone: () => { P.audience.zones.splice(i, 1); ui.sel = null; commit(); },
+    genzones: () => {
+      const r = P.room, tgt = +P.audience.target || 1000, gx = R.geo.across, aisleC = 6 * FT, side = 6 * FT, rowSp = .9144, seatSp = .508;
+      const W = Math.min(gx - 2 * side, r.stageW * 1.5), half = (W - aisleC) / 2, perRow = 2 * Math.floor(half / seatSp + 1e-9), rows = Math.ceil(tgt / perRow);
+      const y0 = r.stageD + (R.firstRow ?? 12 * FT);
+      P.audience.zones = [{ n: 'L', x: -W / 2 }, { n: 'R', x: aisleC / 2 }].map(o => ({ id: TD.uid(), name: 'Block ' + o.n, type: 'theater', x: o.x, y: y0, w: half, d: rows * rowSp, rowSp, seatSp, aisle: 0, elev: 0, rake: 0, excluded: false }));
+      commit(); toast(`Generated ${rows} rows × ${perRow} seats`);
+    },
+    resetmat: () => { P.materials = TD.defaultMaterials(); commit(); },
+    libsel: () => { ui.libSel = i; render(); },
+    addcab: () => { const c = TD.rec('User', 'New model', '', 'line-array', { verification: 'user', id: 'user-' + TD.uid() }); P.library.unshift(c); ui.libSel = 0; commit(); },
+    dupcab: () => { const c = JSON.parse(JSON.stringify(P.library[i])); c.id = c.id + '-' + TD.uid(); c.model += ' (copy)'; c.verification = 'user'; P.library.splice(i + 1, 0, c); ui.libSel = i + 1; commit(); },
+    delcab: () => { P.library.splice(i, 1); ui.libSel = null; commit(); },
+    resetlib: () => modal(`<h3>Restore default library?</h3><p class="sub">Replaces all equipment records, including your edits.</p><div class="actions"><button class="pri" data-a="resetlib2">Restore</button><button data-a="close">Cancel</button></div>`),
+    resetlib2: () => { P.library = TD.defaultLibrary(); ui.libSel = null; closeModal(); commit(); },
+    libexport: () => modal(`<h3>Export equipment library</h3><div class="actions">${dlBtn('dllibjson', 'Download JSON')}${dlBtn('dllibcsv', 'Download CSV')}<button data-a="cpjson">Copy JSON</button><button data-a="cpcsv">Copy CSV</button><button data-a="close">Close</button></div><textarea readonly>${esc(TD.libToCSV(P.library))}</textarea>`),
+    cpjson: () => copy(JSON.stringify(P.library, null, 1), 'Library JSON'), cpcsv: () => copy(TD.libToCSV(P.library), 'Library CSV'),
+    libimport: () => modal(`<h3>Import equipment records</h3><p class="sub">JSON array or CSV with header row (export first to see columns). Records with matching id are replaced; others are added. Excel: save as CSV first.</p><input type="file" id="libfile" accept=".json,.csv,text/csv,application/json"><textarea id="libtext" placeholder="…or paste JSON / CSV here"></textarea><div class="actions"><button class="pri" data-a="libimport2">Import</button><button data-a="close">Cancel</button></div>`),
+    libimport2: () => { const t = $('#libtext').value.trim(); if (!t) return toast('Nothing to import'); let recs; try { recs = t[0] === '[' ? JSON.parse(t) : TD.csvToLib(t); } catch (err) { return toast('Could not parse: ' + err.message); } let n = 0; recs.forEach(r => { if (!r || !r.model) return; const base = TD.rec(r.manufacturer || '', r.model, r.family || '', r.category || 'line-array'); const o = Object.assign(base, r); const j = P.library.findIndex(x => x.id === o.id); if (j >= 0) P.library[j] = o; else P.library.push(o); n++; }); closeModal(); commit(); toast(`Imported ${n} records`); },
+    export: () => modal(`<h3>Export project</h3><p class="sub">${canDownload ? 'Download the project file to keep or share it.' : 'Copy the JSON and keep it as a file. Downloads are not available in this page.'}</p><div class="actions">${dlBtn('dlproj', 'Download project file')}<button data-a="cpproj">Copy JSON</button><button data-a="close">Close</button></div><textarea readonly>${esc(JSON.stringify(P, null, 1))}</textarea>`),
+    cpproj: () => copy(JSON.stringify(P, null, 1), 'Project JSON'),
+    import: () => modal(`<h3>Import project</h3><input type="file" id="projfile" accept=".json,application/json"><textarea id="projtext" placeholder="…or paste project JSON here"></textarea><div class="actions"><button class="pri" data-a="import2">Open as new project</button><button data-a="close">Cancel</button></div>`),
+    import2: () => { try { const o = JSON.parse($('#projtext').value); if (!o.room || !o.audience) throw new Error('Not a TD Audio Designer project'); o.id = TD.uid(); P = migrate(o); closeModal(); commit(); toast('Project imported'); } catch (err) { toast('Import failed: ' + err.message); } },
+    saveas: () => { const c = JSON.parse(JSON.stringify(P)); c.id = TD.uid(); c.meta.project += ' (copy)'; P = c; commit(); toast('Duplicated — now editing the copy'); },
+    newdemo: () => { P = TD.demoProject(); ui.vb = {}; ui.sel = null; commit(); toast('New project from sample'); },
+    open: () => { const all = readAll(); if (all[b.dataset.id]) { P = migrate(all[b.dataset.id]); ui.vb = {}; ui.sel = null; commit(); } },
+    delproj: () => { const all = readAll(); delete all[b.dataset.id]; writeAll(all); render(); },
+    clrov: () => { delete P.design.overrides[b.dataset.id]; commit(); },
+    tests: () => { ui.tests = TD.tests(); render(); },
+    handoff: () => copy(handoff(), 'Handoff JSON'), summary: () => copy(summaryText(), 'Summary'),
+    dlproj: () => download(fname('.tdaudio.json'), JSON.stringify(P, null, 1), 'application/json'),
+    dllibjson: () => download('TD_Audio_Library.json', JSON.stringify(P.library, null, 1), 'application/json'),
+    dllibcsv: () => download('TD_Audio_Library.csv', TD.libToCSV(P.library), 'text/csv'),
+    dlhandoff: () => download(fname('_Handoff.json'), handoff(), 'application/json'),
+    dlsummary: () => download(fname('_Summary.txt'), summaryText(), 'text/plain'),
+    install: async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch (e) { } installEvt = null; paintTop(); },
+    reload: () => { if (swUpdate) swUpdate.postMessage('skipWaiting'); },
+    close: closeModal
+  };
+  if (A[a]) { e.preventDefault(); A[a](); }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'lfm' || e.target.id === 'lfc') { ui.libFilter[e.target.id === 'lfm' ? 'm' : 'c'] = e.target.value; render(); }
+  if (e.target.id === 'sidesel') { ui.sideArr = e.target.value; delete ui.vb.side; render(); }
+  if (e.target.dataset.layer) { ui.layers[e.target.dataset.layer] = e.target.checked; hydrate(); }
+});
+document.addEventListener('change', e => {
+  const f = e.target; if (f.id !== 'libfile' && f.id !== 'projfile') return;
+  const file = f.files[0]; if (!file) return;
+  file.text().then(t => { $(f.id === 'libfile' ? '#libtext' : '#projtext').value = t; });
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+let rz; new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(hydrate, 80); }).observe(document.body);
+
+/* ---------- Offline app: service worker, install prompt, persistent storage ---------- */
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; paintTop(); });
+window.addEventListener('appinstalled', () => { installEvt = null; paintTop(); toast('TD Audio Designer installed'); });
+window.addEventListener('online', paintTop); window.addEventListener('offline', paintTop);
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !inFrame && document.querySelector('link[rel=manifest]')) {
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    const watch = w => w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) { swUpdate = w; paintTop(); } });
+    if (reg.waiting && navigator.serviceWorker.controller) { swUpdate = reg.waiting; paintTop(); }
+    reg.addEventListener('updatefound', () => watch(reg.installing));
+  }).catch(() => { });
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
+}
+render();
+}
+</script>
+</body></html>

@@ -9,7 +9,8 @@ Preliminary loudspeaker system design and production planning for Technical Dire
 | `index.html` | The whole app (interface, calculations, speaker library) |
 | `manifest.webmanifest` | App name and icons, so it can be installed |
 | `sw.js` | Service worker: stores the app on the device for offline use |
-| `icons/` | App icons |
+| `favicon.ico` | Browser tab icon |
+| `icons/` | App icons: 192 and 512 px, Android maskable 512 px, 180 px Apple Touch Icon, 32 px favicon |
 
 ## Publish on GitHub Pages
 

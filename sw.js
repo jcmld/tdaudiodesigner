@@ -1,7 +1,7 @@
 /* TD Audio Designer service worker — caches the app for offline use.
    VERSION changes on every build; a new version shows "Update ready — reload" in the app. */
-const VERSION = 'tdaudio-bb20e602d5';
-const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
+const VERSION = 'tdaudio-672935eb95';
+const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png', './favicon.ico'];
 const FONTS = 'tdaudio-fonts';
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE))); });
 self.addEventListener('activate', e => {

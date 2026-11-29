@@ -28,10 +28,33 @@ Offline mode needs HTTPS, which GitHub Pages provides. Opening `index.html` stra
 
 Open it once while online. After that it runs with no connection. The top bar shows **Offline** when there's no network.
 
+## Sync across devices (new in v1.01)
+
+Use the same projects on your laptop, phone and tablet. The card is on the **Project Dashboard**.
+
+All your projects live in **one sync file, `TD-Audio-Sync.json`**, kept in a cloud folder every device can see (iCloud Drive, OneDrive, Google Drive or Dropbox).
+
+**Laptop (Chrome or Edge)**
+- First device: click **Create sync file** and save it in your cloud folder.
+- Other laptops: click **Choose sync file** and pick that same file.
+- After that, changes save to the file automatically. When you open the app, click **Sync now** once (the browser asks permission each time it opens).
+- **Unlink** stops syncing on that computer; projects stay on it.
+
+**Phone or tablet**
+- When you start: tap **Open sync file** and pick `TD-Audio-Sync.json` from your cloud folder. Its projects are merged in.
+- When you finish: tap **Save sync file**. On a phone the share sheet opens: choose **Save to Files**, pick the same cloud folder and choose **Replace**. On other devices the file downloads; move it into the cloud folder, replacing the old one.
+
+**How merging works**
+- Project by project: when two devices changed the same project, the newer change wins.
+- Deleted projects are remembered, so they are deleted on every device.
+- A project's date only changes when you really change something (opening or switching projects doesn't count).
+- The untouched sample project is never copied to other devices.
+- The Audio sync file is separate from the LED sync file; each app only opens its own.
+
 ## Your data
 
 - Projects and the speaker library are saved in the browser on that device, not in the cloud.
-- To keep a copy or move a project to another device, use **Export → Download project file** and **Import**.
+- To move projects between devices, use **Sync across devices** (above). To send a single project to someone, use **Export → Download project file** and **Import**.
 - Clearing site data in the browser deletes saved projects, so export anything you want to keep.
 
 ## Updating

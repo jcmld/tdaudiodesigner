@@ -31,6 +31,7 @@ input,select,textarea{background:var(--field);border:1px solid var(--line);borde
 input[type=checkbox]{width:18px;min-height:18px;accent-color:var(--main)}
 textarea{font-family:'JetBrains Mono',monospace;font-size:12px;min-height:220px}
 #top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--pan);border-bottom:1px solid var(--line);flex-wrap:wrap}
+#top .ver{font:500 11px 'JetBrains Mono',monospace;color:var(--mut);margin-left:4px}
 #top .logo{width:34px;height:34px;border-radius:8px;flex:none}
 #top .proj{display:flex;flex-direction:column;flex:1 1 200px}#top .proj small{color:var(--mut)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}.seg button{border:0;border-radius:0;min-height:30px}.seg button.on{background:var(--main);color:#fff}
@@ -647,8 +648,9 @@ if (typeof module !== 'undefined') module.exports = TD;
 const { units: Un, isNum, FT } = TD;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const APP_VERSION = '1.01';
 let installEvt = null, swUpdate = null;
-const KEY = 'tdad.projects.v1', CUR = 'tdad.current.v1';
+const KEY = 'tdad.projects.v1', CUR = 'tdad.current.v1', DELK = 'tdad.deleted.v1';
 
 /* ---------- Persistence (local browser storage; export JSON for durable copies) ---------- */
 let storageOK = true;
@@ -666,10 +668,27 @@ function migrate(p) {
   p.materials = p.materials || d.materials; p.library = p.library || d.library;
   return p;
 }
+function readDel() { try { return JSON.parse(localStorage.getItem(DELK) || '{}') || {}; } catch (e) { return {}; } }
+function writeDel(o) { try { localStorage.setItem(DELK, JSON.stringify(o)); } catch (e) { } }
+/* Last real change, in milliseconds. Older saves only have the 'saved' date text. */
+const upd = p => (p && (p.updated || Date.parse(p.saved || '') || 0)) || 0;
+/* Project content without its dates, to tell a real change from a re-save. */
+const body = p => { const c = Object.assign({}, p); delete c.saved; delete c.updated; delete c.pristine; return JSON.stringify(c); };
 let saveT = null;
-function save() { clearTimeout(saveT); saveT = setTimeout(() => { const all = readAll(); P.saved = new Date().toISOString(); all[P.id] = P; writeAll(all); try { localStorage.setItem(CUR, P.id); } catch (e) { } paintTop(); }, 250); }
+function saveNow() {
+  clearTimeout(saveT);
+  const all = readAll(), old = all[P.id];
+  if (old && body(old) === body(P)) { try { localStorage.setItem(CUR, P.id); } catch (e) { } return false; }
+  if (old) P.pristine = false;                      // an untouched sample stops being a placeholder once edited
+  P.updated = Date.now(); P.saved = new Date(P.updated).toISOString();
+  all[P.id] = P; writeAll(all); try { localStorage.setItem(CUR, P.id); } catch (e) { }
+  paintTop(); if (window.SYNC) SYNC.changed();
+  return true;
+}
+function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 250); }
 
-let P = loadCurrent() || TD.demoProject();
+let P = loadCurrent();
+if (!P) { P = TD.demoProject(); P.pristine = true; }
 let R = TD.compute(P);
 const ui = { view: (location.hash || '#dashboard').slice(1), nav: true, mopen: false, vb: {}, sideArr: null, heat: 'geo', sel: null, libSel: null, libFilter: { m: '', c: '' }, layers: { grid: true, points: true, wedges: true, objects: true, dims: true, zones: true, labels: true } };
 
@@ -746,7 +765,7 @@ const NAV = [
 function paintTop() {
   const st = R.status, crit = R.issues.filter(i => i.s === 'crit').length;
   $('#top').innerHTML = `<button class="sm navtog" data-a="nav" aria-label="Toggle navigation">☰</button><button class="sm mobnav" data-a="mnav" aria-label="Open navigation">☰</button>
-  ${window.TD_LOGO ? `<img class="logo" src="${window.TD_LOGO}" alt="" width="34" height="34">` : ''}<div class="proj"><h1>TD Audio Designer</h1><small>${esc(P.meta.project)} · Rev ${esc(P.meta.rev)} · ${storageOK ? (P.saved ? 'Saved in this browser' : 'Not yet saved') : 'Browser storage unavailable — export JSON to keep work'}</small></div>
+  ${window.TD_LOGO ? `<img class="logo" src="${window.TD_LOGO}" alt="" width="34" height="34">` : ''}<div class="proj"><h1>TD Audio Designer <span class="ver">v${APP_VERSION}</span></h1><small>${esc(P.meta.project)} · Rev ${esc(P.meta.rev)} · ${storageOK ? (P.saved ? 'Saved in this browser' : 'Not yet saved') : 'Browser storage unavailable — export JSON to keep work'}</small></div>
   <span class="tag t-${st === 'crit' ? 'miss' : 'val'}">${st === 'crit' ? crit + ' critical' : 'Preliminary — requires validation'}</span>
   <div class="seg" role="group" aria-label="Units"><button class="${U() === 'imperial' ? 'on' : ''}" data-a="units" data-v="imperial">ft / lb</button><button class="${U() === 'metric' ? 'on' : ''}" data-a="units" data-v="metric">m / kg</button></div>
   <div class="seg" role="group" aria-label="Theme"><button class="${P.settings.theme !== 'light' ? 'on' : ''}" data-a="theme" data-v="dark">Dark</button><button class="${P.settings.theme === 'light' ? 'on' : ''}" data-a="theme" data-v="light">Light</button></div>
@@ -816,6 +835,7 @@ VIEWS.dashboard = () => {
   ${F('Technical Director', 'meta.td', 'txt')}${F('Audio Lead', 'meta.audioLead', 'txt')}${F('Systems Engineer', 'meta.se', 'txt')}${F('Event date', 'meta.date', 'date')}${F('Revision', 'meta.rev', 'txt')}
   </div><div style="margin-top:10px">${F('Project notes', 'meta.notes', 'area')}</div></div>
   <div class="panel"><h3>Design validation</h3>${issuesHTML(R.issues)}</div></div>
+  ${syncCard()}
   <div class="panel">${drawBox('plan', 'Plan view — geometric coverage', 'short')}</div>`;
 };
 
@@ -1019,7 +1039,7 @@ VIEWS.settings = () => {
   ${F('Quick grid spacing', 'settings.gridQuick', 'len')}${F('Detailed grid spacing', 'settings.gridFine', 'len')}${F('Snap to grid', 'settings.snap', 'chk')}${F('Snap step', 'settings.snapStep', 'len')}
   ${F('Cabinet search cap (when mfr max unknown)', 'settings.capN', 'num')}</div>
   <h3 style="margin-top:14px">Spares by category</h3><div class="grid">${Object.keys(s.spares).map(k => F(k, `settings.spares.${k}`, 'num', { u: '%' })).join('')}</div></div>
-  <div class="panel"><h3>Projects in this browser</h3><div class="scroll"><table><tbody>${Object.values(all).map(p => `<tr><td><b>${esc(p.meta?.project)}</b><br><small>Rev ${esc(p.meta?.rev)} · ${esc((p.saved || '').slice(0, 16).replace('T', ' '))}</small></td><td class="n">${p.id === P.id ? 'open' : `<button class="sm" data-a="open" data-id="${esc(p.id)}">Open</button> <button class="sm danger" data-a="delproj" data-id="${esc(p.id)}">Delete</button>`}</td></tr>`).join('') || '<tr><td>None saved yet.</td></tr>'}</tbody></table></div>
+  <div class="panel"><h3>Projects in this browser</h3><div class="scroll"><table><tbody>${Object.values(all).sort((x, y) => upd(y) - upd(x)).map(p => `<tr><td><b>${esc(p.meta?.project)}</b><br><small>Rev ${esc(p.meta?.rev)} · ${esc((p.saved || '').slice(0, 16).replace('T', ' '))}</small></td><td class="n">${p.id === P.id ? 'open' : `<button class="sm" data-a="open" data-id="${esc(p.id)}">Open</button> <button class="sm danger" data-a="delproj" data-id="${esc(p.id)}">Delete</button>`}</td></tr>`).join('') || '<tr><td>None saved yet.</td></tr>'}</tbody></table></div>
   <div class="actions"><button data-a="newdemo">New from sample</button><button data-a="saveas">Duplicate current</button></div>
   ${storageOK ? '' : '<p class="note">Browser storage is unavailable here. Use Export to keep a copy of your project.</p>'}</div></div>
   <div class="panel"><h3>Automated calculation tests</h3><div class="actions"><button class="pri" data-a="tests">Run tests</button></div>${T ? `<p class="num">${T.filter(t => t.pass).length}/${T.length} passed</p><div class="scroll"><table><tbody>${T.map(t => `<tr><td><i class="dot ${t.pass ? 'ok' : 'crit'}" style="display:inline-block"></i> ${esc(t.n)}</td><td class="n">${esc(t.d)}</td></tr>`).join('')}</tbody></table></div>` : ''}</div>`;
@@ -1262,11 +1282,11 @@ document.addEventListener('click', e => {
     export: () => modal(`<h3>Export project</h3><p class="sub">${canDownload ? 'Download the project file to keep or share it.' : 'Copy the JSON and keep it as a file. Downloads are not available in this page.'}</p><div class="actions">${dlBtn('dlproj', 'Download project file')}<button data-a="cpproj">Copy JSON</button><button data-a="close">Close</button></div><textarea readonly>${esc(JSON.stringify(P, null, 1))}</textarea>`),
     cpproj: () => copy(JSON.stringify(P, null, 1), 'Project JSON'),
     import: () => modal(`<h3>Import project</h3><input type="file" id="projfile" accept=".json,application/json"><textarea id="projtext" placeholder="…or paste project JSON here"></textarea><div class="actions"><button class="pri" data-a="import2">Open as new project</button><button data-a="close">Cancel</button></div>`),
-    import2: () => { try { const o = JSON.parse($('#projtext').value); if (!o.room || !o.audience) throw new Error('Not a TD Audio Designer project'); o.id = TD.uid(); P = migrate(o); closeModal(); commit(); toast('Project imported'); } catch (err) { toast('Import failed: ' + err.message); } },
-    saveas: () => { const c = JSON.parse(JSON.stringify(P)); c.id = TD.uid(); c.meta.project += ' (copy)'; P = c; commit(); toast('Duplicated — now editing the copy'); },
-    newdemo: () => { P = TD.demoProject(); ui.vb = {}; ui.sel = null; commit(); toast('New project from sample'); },
-    open: () => { const all = readAll(); if (all[b.dataset.id]) { P = migrate(all[b.dataset.id]); ui.vb = {}; ui.sel = null; commit(); } },
-    delproj: () => { const all = readAll(); delete all[b.dataset.id]; writeAll(all); render(); },
+    import2: () => { try { const o = JSON.parse($('#projtext').value); if (!o.room || !o.audience) throw new Error('Not a TD Audio Designer project'); o.id = TD.uid(); delete o.pristine; saveNow(); P = migrate(o); closeModal(); commit(); toast('Project imported'); } catch (err) { toast('Import failed: ' + err.message); } },
+    saveas: () => { const c = JSON.parse(JSON.stringify(P)); saveNow(); c.id = TD.uid(); c.meta.project += ' (copy)'; delete c.pristine; P = c; commit(); toast('Duplicated — now editing the copy'); },
+    newdemo: () => { saveNow(); P = TD.demoProject(); P.pristine = true; ui.vb = {}; ui.sel = null; commit(); toast('New project from sample'); },
+    open: () => { saveNow(); const all = readAll(); if (all[b.dataset.id]) { P = migrate(all[b.dataset.id]); ui.vb = {}; ui.sel = null; commit(); } },
+    delproj: () => { const all = readAll(), id = b.dataset.id; delete all[id]; writeAll(all); const d = readDel(); d[id] = Date.now(); writeDel(d); SYNC.changed(); render(); },
     clrov: () => { delete P.design.overrides[b.dataset.id]; commit(); },
     tests: () => { ui.tests = TD.tests(); render(); },
     handoff: () => copy(handoff(), 'Handoff JSON'), summary: () => copy(summaryText(), 'Summary'),
@@ -1277,6 +1297,8 @@ document.addEventListener('click', e => {
     dlsummary: () => download(fname('_Summary.txt'), summaryText(), 'text/plain'),
     install: async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch (e) { } installEvt = null; paintTop(); },
     reload: () => { if (swUpdate) swUpdate.postMessage('skipWaiting'); },
+    syNow: () => SYNC.now(true), syNew: () => SYNC.link(true), syPick: () => SYNC.link(false), syOff: () => SYNC.unlink(),
+    syOpen: () => { const f = $('#syFile'); if (f) f.click(); }, sySave: () => SYNC.saveByHand(),
     close: closeModal
   };
   if (A[a]) { e.preventDefault(); A[a](); }
@@ -1287,14 +1309,117 @@ document.addEventListener('input', e => {
   if (e.target.dataset.layer) { ui.layers[e.target.dataset.layer] = e.target.checked; hydrate(); }
 });
 document.addEventListener('change', e => {
-  const f = e.target; if (f.id !== 'libfile' && f.id !== 'projfile') return;
+  const f = e.target;
+  if (f.id === 'syFile') { const file = f.files && f.files[0]; if (file) SYNC.open(file); f.value = ''; return; }
+  if (f.id !== 'libfile' && f.id !== 'projfile') return;
   const file = f.files[0]; if (!file) return;
   file.text().then(t => { $(f.id === 'libfile' ? '#libtext' : '#projtext').value = t; });
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 let rz; new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(hydrate, 80); }).observe(document.body);
 
+
+/* ===== Sync file: share every project between devices through one file in a cloud folder
+   (iCloud Drive, OneDrive, Google Drive, Dropbox). Newer changes win, project by project.
+   Laptop (Chrome/Edge): the file is linked once and synced automatically.
+   Phone/tablet: Open sync file when you start, Save sync file when you finish.
+   Same method, wording and file layout as TD LED Wall Designer v2.04. ===== */
+function syncCard() {
+  const L = !!SYNC.handle, h = (on) => !SYNC.canLink || on !== L ? ' hidden' : '';
+  return `<div class="panel" id="syncCard"><h3>Sync across devices</h3><p class="sub">Keep one sync file in a cloud folder that all your devices can see (iCloud Drive, OneDrive, Google Drive or Dropbox). It holds every project. When two devices change the same project, the newer change wins.</p>
+  <p id="syncStat" aria-live="polite">${SYNC.msg}</p><div class="actions">
+  <button class="pri" data-a="syNow" data-sl="on"${h(true)}>Sync now</button><button class="pri" data-a="syNew" data-sl="off"${h(false)}>Create sync file</button><button data-a="syPick" data-sl="off"${h(false)}>Choose sync file</button>
+  <button data-a="syOpen">Open sync file</button><button data-a="sySave">Save sync file</button><button data-a="syOff" data-sl="on"${h(true)}>Unlink</button>
+  <input type="file" id="syFile" accept=".json,application/json" hidden></div></div>`;
+}
+const SYNC = { handle: null, timer: null, busy: false, ok: false, msg: '', name: 'TD-Audio-Sync.json', kind: 'tdaudiodesigner-sync',
+  canLink: typeof window.showOpenFilePicker === 'function' && typeof window.showSaveFilePicker === 'function' && !inFrame,
+  /* empty placeholders are never carried to other devices: an untouched sample or an empty "Untitled project" */
+  blank(p) { return !p || p.pristine === true || (/^(Untitled|New) project$/.test((p.meta && p.meta.project) || 'Untitled project') && !((p.audience && p.audience.zones) || []).length); },
+  build() {
+    saveNow(); const all = readAll(), projects = {};
+    for (const [id, p] of Object.entries(all)) if (!this.blank(p)) projects[id] = { name: p.meta.project, updated: upd(p), data: p };
+    return { app: 'tdaudiodesigner', kind: this.kind, appVersion: APP_VERSION, saved: new Date().toISOString(), projects, deleted: readDel() };
+  },
+  merge(j) {
+    if (!j || j.kind !== this.kind || !j.projects || typeof j.projects !== 'object') throw new Error('That is not a TD Audio sync file.');
+    saveNow(); const all = readAll(), del = readDel(), r = { added: 0, updated: 0, removed: 0 }; let cur = false;
+    for (const [id, t] of Object.entries(j.deleted || {})) {
+      if ((del[id] || 0) < t) del[id] = t;
+      if (all[id] && upd(all[id]) <= t) { delete all[id]; r.removed++; if (id === P.id) cur = true; }
+    }
+    if (Object.keys(j.projects).length) for (const id of Object.keys(all)) if (!j.projects[id] && this.blank(all[id])) { delete all[id]; if (id === P.id) cur = true; }
+    for (const [id, q] of Object.entries(j.projects)) {
+      if (!q || !q.data || (del[id] || 0) >= (q.updated || 0)) continue;
+      const m = all[id];
+      if (!m || (q.updated || 0) > upd(m)) { const d = Object.assign({}, q.data, { id, updated: q.updated || Date.now() }); delete d.pristine; all[id] = d; m ? r.updated++ : r.added++; if (id === P.id) cur = true; }
+    }
+    writeAll(all); writeDel(del);
+    if (!all[P.id]) { const rest = Object.keys(all).sort((a, b) => upd(all[b]) - upd(all[a])); if (rest.length) { P = migrate(all[rest[0]]); } else { P = TD.demoProject(); P.pristine = true; } cur = true; }
+    else if (cur) P = migrate(all[P.id]);
+    if (cur) { ui.vb = {}; ui.sel = null; try { localStorage.setItem(CUR, P.id); } catch (e) { } }
+    if (cur || r.added || r.updated || r.removed) { R = TD.compute(P); render(); } else paintTop();   // no redraw while typing unless something came in
+    if (!all[P.id]) saveNow();
+    return r;
+  },
+  said(r) { const p = []; if (r.added) p.push(`${r.added} new`); if (r.updated) p.push(`${r.updated} updated`); if (r.removed) p.push(`${r.removed} deleted`); return p.length ? p.join(', ') : 'no changes'; },
+  stat(t) { this.msg = t; const el = $('#syncStat'); if (el) el.innerHTML = t; },
+  time() { return new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); },
+  /* phone / tablet / any browser: open and save by hand */
+  open(file) {
+    const rd = new FileReader();
+    rd.onload = () => { try { const r = this.merge(JSON.parse(rd.result)); this.stat(`Opened <b>${esc(file.name)}</b> at ${this.time()}: ${this.said(r)}. When you finish, tap <b>Save sync file</b>.`); if (this.handle && this.ok) this.now(false, r); }
+      catch (e) { this.stat('Could not open it: ' + esc(e.message || 'not a sync file')); } };
+    rd.readAsText(file);
+  },
+  async saveByHand() {
+    const text = JSON.stringify(this.build()), file = new File([text], this.name, { type: 'application/json' });
+    try { if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: this.name }); this.stat(`Sync file sent at ${this.time()}. Save it to the same cloud folder and choose <b>Replace</b>.`); return; } }
+    catch (e) { if (e && e.name === 'AbortError') { this.stat('Not saved.'); return; } }
+    if (canDownload) { download(this.name, text, 'application/json'); this.stat(`Downloaded ${this.name} at ${this.time()}. Move it into your cloud folder, replacing the old one.`); }
+    else { copy(text, 'Sync file'); this.stat('Downloads are not available in this view. Open the app on its own page to save the sync file.'); }
+  },
+  /* laptop (Chrome/Edge): link one file and keep it in step automatically.
+     Own storage name: TD LED Wall Designer runs on the same web address and uses "td-sync". */
+  idb(mode, fn) { return new Promise((ok, no) => { const q = indexedDB.open('tdaudio-sync', 1); q.onupgradeneeded = () => q.result.createObjectStore('h'); q.onerror = () => no(q.error);
+    q.onsuccess = () => { const t = q.result.transaction('h', mode), st = t.objectStore('h'); let rq; try { rq = fn(st); } catch (e) { no(e); return; } t.oncomplete = () => ok(rq && rq.result); t.onerror = () => no(t.error); }; }); },
+  async remember(h) { this.handle = h; try { await this.idb('readwrite', st => h ? st.put(h, 'file') : st.delete('file')); } catch (e) { } this.ui(); },
+  async link(create) {
+    try {
+      const types = [{ description: 'TD Audio sync file', accept: { 'application/json': ['.json'] } }];
+      const h = create ? await showSaveFilePicker({ suggestedName: this.name, types }) : (await showOpenFilePicker({ types }))[0];
+      if (!h) return;
+      if (!create && (await h.requestPermission({ mode: 'readwrite' })) !== 'granted') { this.stat('The app needs permission to change the file.'); return; }
+      await this.remember(h); await this.now(true);
+    } catch (e) { if (e && e.name !== 'AbortError') this.stat('Could not link the file: ' + esc(e.message || e)); }
+  },
+  async unlink() { await this.remember(null); this.ok = false; this.stat('Sync file unlinked. Projects stay on this device.'); },
+  async perm(ask) { if (!this.handle) return false; let p = await this.handle.queryPermission({ mode: 'readwrite' }); if (p !== 'granted' && ask) p = await this.handle.requestPermission({ mode: 'readwrite' }); return this.ok = p === 'granted'; },
+  async now(ask, pre) {
+    if (!this.handle || this.busy) return;
+    try {
+      if (!(await this.perm(ask))) { this.stat(`Linked to <b>${esc(this.handle.name)}</b>. Click <b>Sync now</b> to reconnect it (the browser asks once each time the app opens).`); this.ui(); return; }
+      this.busy = true; const f = await this.handle.getFile(); let r = pre || { added: 0, updated: 0, removed: 0 };
+      if (f.size) { const txt = await f.text(); let j = null; try { j = JSON.parse(txt); } catch (e) { }
+        if (j && j.kind === this.kind) { const m = this.merge(j); if (!pre || m.added || m.updated || m.removed) r = m; }
+        else if (txt.trim()) { this.stat(`<b>${esc(this.handle.name)}</b> is not a TD Audio sync file. Choose another file.`); this.busy = false; return; } }
+      const w = await this.handle.createWritable(); await w.write(JSON.stringify(this.build())); await w.close();
+      this.stat(`Synced with <b>${esc(this.handle.name)}</b> at ${this.time()} (${this.said(r)}). Changes save to it automatically.`);
+    } catch (e) { this.stat('Sync did not finish: ' + esc(e.message || e) + '. Projects are still saved on this device.'); }
+    finally { this.busy = false; this.ui(); }
+  },
+  changed() { if (!this.handle || !this.ok) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.now(false), 3000); },
+  ui() { const c = $('#syncCard'); if (!c) return; const L = !!this.handle; c.querySelectorAll('[data-sl]').forEach(b => b.hidden = !this.canLink || (b.dataset.sl === 'on') !== L); },
+  async start() {
+    if (this.canLink) { try { this.handle = await this.idb('readonly', st => st.get('file')) || null; } catch (e) { this.handle = null; } }
+    this.ui(); if (this.handle) await this.now(false);
+    else this.stat(this.canLink ? 'Not set up on this computer yet. Use <b>Create sync file</b> on your first device, or <b>Choose sync file</b> to use one you already have.' : 'On this device: tap <b>Open sync file</b> when you start, and <b>Save sync file</b> when you finish.');
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && this.handle && this.ok) this.now(false); });
+  } };
+window.SYNC = SYNC;
+
 /* ---------- Offline app: service worker, install prompt, persistent storage ---------- */
+window.addEventListener('pagehide', () => saveNow());
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; paintTop(); });
 window.addEventListener('appinstalled', () => { installEvt = null; paintTop(); toast('TD Audio Designer installed'); });
 window.addEventListener('online', paintTop); window.addEventListener('offline', paintTop);
@@ -1309,6 +1434,8 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !inFr
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
 }
 render();
+saveNow();
+SYNC.start();
 }
 </script>
 </body></html>

@@ -63,7 +63,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
 tr.click{cursor:pointer}tr.click:hover td{background:var(--pan2)}tr.sel td{background:color-mix(in srgb,var(--main) 14%,transparent)}
 .scroll{overflow-x:auto}
 .tag{display:inline-block;font-size:10px;font-weight:600;padding:1px 6px;border-radius:9px;border:1px solid;white-space:nowrap;vertical-align:1px;margin-left:4px;font-family:Inter,sans-serif}
-.t-mv{color:var(--ok)}.t-us{color:#60a5fa}.t-calc{color:var(--sig)}.t-est{color:var(--warn)}.t-miss{color:var(--crit)}.t-val{color:var(--warn)}.t-ref{color:var(--warn)}
+.t-mv{color:var(--ok)}.t-pv{color:#86efac}.t-us{color:#60a5fa}.t-calc{color:var(--sig)}.t-est{color:var(--warn)}.t-miss{color:var(--crit)}.t-val{color:var(--warn)}.t-ref{color:var(--warn)}
 .iss{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}.iss:last-child{border:0}
 .dot{width:9px;height:9px;border-radius:50%;flex:none;margin-top:5px}.dot.crit{background:var(--crit)}.dot.warn{background:var(--warn)}.dot.ok{background:var(--ok)}
 .iss b{color:var(--mut);font-weight:600;white-space:nowrap}
@@ -165,45 +165,98 @@ const SEATING = {
 /* ---------- Equipment library ----------
    Values marked verification:'reference' are commonly published figures entered from general reference and
    NOT checked against a current manufacturer spec sheet. null = Missing Data. Never treated as Manufacturer Verified. */
-const FIELDS = ['w', 'h', 'd', 'weight', 'hCov', 'vCov', 'maxSpl', 'freqLow', 'freqHigh', 'splayMin', 'splayMax', 'maxPerArray', 'frameWeight', 'impedance', 'cabsPerChannel', 'currentTypical', 'currentMax', 'cabsPerCase', 'caseW', 'caseH', 'caseD', 'caseEmptyWt'];
+const FIELDS = ['w', 'h', 'hRear', 'd', 'weight', 'hCov', 'vCov', 'maxSpl', 'freqLow', 'freqHigh', 'splayMin', 'splayMax', 'maxPerArray', 'frameWeight', 'impedance', 'cabsPerChannel', 'currentTypical', 'currentMax', 'cabsPerCase', 'caseW', 'caseH', 'caseD', 'caseEmptyWt'];
 function rec(m, model, family, cat, o) {
-  const r = { id: slug(m + '-' + model), manufacturer: m, model, family, category: cat, status: 'unknown', power: null, arrayType: null, hCovOptions: null, splayAngles: null, splMethod: null, frameModel: null, voltage: null, powerConnector: null, signal: null, caseType: null, docUrl: null, docRev: null, verification: 'missing', notes: '' };
+  const r = { id: slug(m + '-' + model), manufacturer: m, model, family, category: cat, status: 'unknown', power: null, arrayType: null, hCovOptions: null, splayAngles: null, splMethod: null, frameModel: null, voltage: null, powerConnector: null, signal: null, caseType: null, impedanceText: null, connectors: null, ampModels: null, driveCapacity: null, splByAmp: null, ampPower: null, docUrl: null, docRev: null, verification: 'missing', notes: '' };
   FIELDS.forEach(f => r[f] = null);
   return Object.assign(r, o || {});
 }
+/* Library revision. Raising it updates untouched (non user-edited) records in saved projects. */
+const LIB_VERSION = 2;
+/* Sources (L-Acoustics, uploaded by the owner 2026-11-29):
+   K2_SPS_EN_3.1/07-24 · K3_SP_EN_1.0/10-20 · KIVA II_SPS_EN_4.0/05-20 · A10_SPS_EN_1.2/05-20 (A10 Focus, A10 Wide, KS21_SPS_EN_1.2/12-20)
+   A15_SP_EN_1.2 and A15_SPS_EN_1.2 (A15 Focus, A15 Wide) · SB18_SPS_EN_7.0/03-21 · SB15m_SP_EN_4.0
+   Amplification Reference technical bulletin v16.0 (drive capacity, max SPL per controller, controller output power)
+   KARA II and SUBS Configuration and Kit Lists 05/2024 (frame and controller pairings only).
+   Dimensions in metres: h = front height, hRear = rear height (wedge-shaped enclosures), w = widest width, d = depth. */
+const AMPREF = 'Amplification Reference TB v16.0';
+const PEAK = 'Peak level at 1 m, free field, pink noise crest factor 4 (preset in brackets)';
+const PEAK_SUB = 'Peak level at 1 m, half space, pink noise crest factor 4 (preset in brackets)';
 function defaultLibrary() {
-  const LA = 'L-Acoustics', J = 'JBL Professional', M = 'Meyer Sound', ref = 'reference';
+  const LA = 'L-Acoustics', J = 'JBL Professional', M = 'Meyer Sound', V = 'verified', ref = 'reference';
   const L = [];
-  // L-Acoustics line arrays
-  L.push(rec(LA, 'K2', 'K series', 'line-array', { arrayType: 'variable', power: 'passive', status: 'current', w: 1.34, h: 0.357, d: 0.55, weight: 56, hCov: 110, hCovOptions: [70, 90, 110], maxSpl: 147, splMethod: 'Peak, manufacturer method (verify)', freqLow: 35, freqHigh: 20000, splayMin: 0, splayMax: 10, splayAngles: [0, 0.25, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10], verification: ref, notes: 'Reference values entered from general published data. Verify every field against the current L-Acoustics spec sheet. Fly frame, max cabinets per array and amplification ratios not entered.' }));
-  L.push(rec(LA, 'K1', 'K series', 'line-array', { arrayType: 'variable', power: 'passive', weight: 106, hCov: 90, splayMin: 0, splayMax: 5, verification: ref, notes: 'Partial reference data. Cabinet height missing — cannot be used for geometry until entered.' }));
-  L.push(rec(LA, 'K3', 'K series', 'line-array', { arrayType: 'variable', power: 'passive' }));
-  L.push(rec(LA, 'KARA II', 'KARA', 'line-array', { arrayType: 'variable', power: 'passive', status: 'current', w: 0.73, h: 0.25, d: 0.483, weight: 26, hCov: 110, hCovOptions: [70, 90, 110], maxSpl: 142, splMethod: 'Peak, manufacturer method (verify)', freqLow: 55, freqHigh: 20000, splayMin: 0, splayMax: 10, splayAngles: [0, 1, 2, 3, 4, 5, 7.5, 10], verification: ref, notes: 'Reference values entered from general published data. Verify against current L-Acoustics spec sheet. Fly frame and max cabinets per array not entered.' }));
+  L.push(rec(LA, 'K2', 'K series', 'line-array', { arrayType: 'variable', power: 'passive', status: 'current', w: 1.338, h: 0.354, hRear: 0.286, d: 0.400, weight: 56, hCov: 110, hCovOptions: [70, 90, 110], maxSpl: 147, splMethod: PEAK + ' [K2_70]', freqLow: 35, freqHigh: 20000, splayMin: 0.25, splayMax: 10, splayAngles: [0.25, 1, 2, 3, 4, 5, 7.5, 10],
+    impedanceText: 'LF/MF/HF: 2 × 8 Ω / 8 Ω / 16 Ω', connectors: '2 × 8-point PA-COM', ampModels: 'LA4X / LA8 / LA12X (quad-amplified, 3-way active)', driveCapacity: 'Sections per output / total: LA12X 3/3 · LA7.16(i) 1/4 · LA4X 1/1', splByAmp: '[K2 70]: LA4X / LA7.16(i) / LA12X 147 dB',
+    verification: V, docRev: 'K2_SPS_EN_3.1/07-24; ' + AMPREF, notes: 'From the K2 spec sheet. Horizontal: 70°/110° symmetric or 90° asymmetric (Panflex). Splay list starts at 0.25° (no 0°). The PDF text layer carries a "PRELIMINARY" marking — check for a newer release. Not on the sheet: fly frame, max cabinets per array, current draw, case data.' }));
+  L.push(rec(LA, 'K3', 'K series', 'line-array', { arrayType: 'variable', power: 'passive', status: 'current', w: 0.950, h: 0.357, hRear: 0.287, d: 0.403, weight: 43, hCov: 110, hCovOptions: [70, 90, 110], maxSpl: 143, splMethod: PEAK + ' [K3_70]', freqLow: 42, freqHigh: 20000, splayMin: 0.25, splayMax: 10, splayAngles: [0.25, 1, 2, 3, 4, 5, 7.5, 10],
+    impedanceText: 'LF/HF: 8 Ω / 8 Ω', connectors: '2 × 4-point speakON', ampModels: 'LA4X / LA8 / LA12X (2-way active)', driveCapacity: 'Sections per output / total: LA12X 3/6 · LA7.16(i) 1/8 · LA4X 1/2', splByAmp: '[K3 70]: LA4X / LA7.16(i) / LA12X 143 dB',
+    verification: V, docRev: 'K3_SP_EN_1.0/10-20; ' + AMPREF, notes: 'From the K3 spec sheet. Not on the sheet: fly frame, max cabinets per array, current draw, case data.' }));
+  L.push(rec(LA, 'K1', 'K series', 'line-array', { arrayType: 'variable', power: 'passive', weight: 106, hCov: 90, splayMin: 0, splayMax: 5, maxSpl: 149, splMethod: PEAK + ' [K1] (' + AMPREF + ')', driveCapacity: 'Sections per output / total: LA12X 2/2', splByAmp: '[K1]: LA12X 149 dB',
+    verification: 'partial', docRev: AMPREF, notes: 'Max SPL and drive capacity from the Amplification Reference. Weight, horizontal coverage and splay range are unverified reference values. The K1 product information leaflet (2021-05-25 v4.0) has no specifications. Height missing — needs the K1 spec sheet.' }));
+  L.push(rec(LA, 'KARA II', 'KARA', 'line-array', { arrayType: 'variable', power: 'passive', status: 'current', w: 0.73, h: 0.25, d: 0.483, weight: 26, hCov: 110, hCovOptions: [70, 90, 110], maxSpl: 142, splMethod: PEAK + ' [KARA II 70] (' + AMPREF + ')', freqLow: 55, freqHigh: 20000, splayMin: 0, splayMax: 10, splayAngles: [0, 1, 2, 3, 4, 5, 7.5, 10],
+    ampModels: 'LA2Xi / LA4X / LA7.16(i) / LA12X', driveCapacity: 'Sections per output / total: LA2Xi SE 2/4 · LA4X 2/4 · LA7.16(i) 1/8 · LA12X 3/6', splByAmp: '[KARA II 70]: LA2Xi SE 137 dB; LA4X / LA7.16(i) / LA12X 142 dB', frameModel: 'KARA-MINIBU (flies 6 KARA II) or M-BUMP with M-BAR (per kit list)',
+    verification: 'partial', docRev: AMPREF + '; KARA II Configuration and Kit List 05/2024', notes: 'Max SPL, drive capacity and frame names are verified. Dimensions, weight, coverage and splay list are still unverified reference values — the KARA II spec sheet was not among the uploads (the product information file has no specifications).' }));
   L.push(rec(LA, 'KARA', 'KARA', 'line-array', { arrayType: 'variable', power: 'passive', status: 'legacy' }));
-  L.push(rec(LA, 'KIVA II', 'KIVA', 'line-array', { arrayType: 'variable', power: 'passive', weight: 14, hCov: 100, splayMin: 0, splayMax: 15, verification: ref, notes: 'Partial reference data. Cabinet height missing.' }));
+  L.push(rec(LA, 'KIVA II', 'KIVA', 'line-array', { arrayType: 'variable', power: 'passive', status: 'current', w: 0.525, h: 0.202, hRear: 0.104, d: 0.357, weight: 14, hCov: 100, maxSpl: 138, splMethod: PEAK + ' [KIVA II]', freqLow: 70, freqHigh: 20000, splayMin: 0, splayMax: 15, splayAngles: [0, 1, 2, 3, 4, 5, 7.5, 10, 12.5, 15], impedance: 16,
+    impedanceText: '16 Ω', connectors: 'IN 1 × 4-point speakON; LINK 1 × 4-point speakON', ampModels: 'LA2Xi / LA4X / LA8 / LA12X (passive 2-way)', driveCapacity: 'Enclosures per output / total: LA1.16i BTL 2/10 · LA2Xi SE 2/8, BTL 2/4 · LA4X 2/8 · LA7.16(i) 2/32 · LA12X 6/24', splByAmp: '[KIVA II]: LA1.16i BTL 132 dB; LA2Xi SE 133 dB, BTL 138 dB; LA4X / LA7.16(i) / LA12X 138 dB', cabsPerChannel: 6,
+    verification: V, docRev: 'KIVA II_SPS_EN_4.0/05-20; ' + AMPREF, notes: 'From the KIVA II spec sheet. Width 520 mm front / 525 mm rear. 3-point captive rigging. Cabinets per channel = LA12X per-output figure. Not on the sheet: fly frame, max cabinets per array, current draw, case data.' }));
   L.push(rec(LA, 'KIVA', 'KIVA', 'line-array', { arrayType: 'variable', power: 'passive', status: 'legacy' }));
-  L.push(rec(LA, 'A10', 'A series', 'line-array', { arrayType: 'constant', power: 'passive' }));
-  L.push(rec(LA, 'A15', 'A series', 'line-array', { arrayType: 'constant', power: 'passive' }));
-  ['SB15m', 'SB18', 'SB28', 'KS21'].forEach(m => L.push(rec(LA, m, 'Subwoofer', 'subwoofer', { power: 'passive' })));
-  L.push(rec(LA, 'KS28', 'Subwoofer', 'subwoofer', { power: 'passive', w: 1.34, h: 0.55, d: 0.70, weight: 79, freqLow: 25, verification: ref, notes: 'Reference dimensions/weight only. Verify.' }));
-  ['5XT', 'X4i', 'X8', 'X12', 'X15 HiQ'].forEach(m => L.push(rec(LA, m, 'X series', 'point-source', { power: 'passive' })));
+  const A = (model, o) => L.push(rec(LA, model, 'A series', 'line-array', Object.assign({ arrayType: 'constant', power: 'passive', status: 'current', hCov: 110, hCovOptions: [70, 90, 110], freqHigh: 20000, impedance: 8, impedanceText: '8 Ω', connectors: 'IN 1 × 4-point speakON; LINK 1 × 4-point speakON', verification: V }, o)));
+  A('A10 Focus', { w: 0.581, h: 0.354, hRear: 0.292, d: 0.367, weight: 22, vCov: 10, maxSpl: 140, splMethod: PEAK + ' [A10]', freqLow: 66, ampModels: 'LA4X / LA8 / LA12X', driveCapacity: 'Enclosures per output / total: LA1.16i BTL 1/4 · LA2Xi SE 2/8, BTL 1/2 · LA4X 2/8 · LA7.16(i) 1/16 · LA12X 3/12', splByAmp: '[A10] (70°): LA1.16i BTL 135 dB; LA2Xi SE 136 dB, BTL 140 dB; LA4X / LA7.16(i) / LA12X 140 dB', cabsPerChannel: 3, docRev: 'A10_SP_EN_1.2; A10_SPS_EN_1.2/05-20; ' + AMPREF, notes: 'Constant curvature: 10° enclosure (stored as vertical coverage). Front view height 350 mm, side 354 mm (larger used). Rigging: A10-BUMP, A10-LIFT, A-TILT. Constant-curvature arrays are not yet modeled by the main array designer.' });
+  A('A10 Wide', { w: 0.581, h: 0.347, hRear: 0.180, d: 0.367, weight: 20, vCov: 30, maxSpl: 137, splMethod: PEAK + ' [A10]', freqLow: 67, ampModels: 'LA4X / LA8 / LA12X', driveCapacity: 'Enclosures per output / total: LA1.16i BTL 1/4 · LA2Xi SE 2/8, BTL 1/2 · LA4X 2/8 · LA7.16(i) 1/16 · LA12X 3/12', splByAmp: '[A10] (70°): LA1.16i BTL 132 dB; LA2Xi SE 133 dB, BTL 137 dB; LA4X / LA7.16(i) / LA12X 137 dB', cabsPerChannel: 3, docRev: 'A10_SP_EN_1.2; A10_SPS_EN_1.2/05-20; ' + AMPREF, notes: 'Constant curvature: 30° enclosure (stored as vertical coverage). Rigging: A10-BUMP, A10-LIFT, A-TILT. Constant-curvature arrays are not yet modeled by the main array designer.' });
+  A('A15 Focus', { w: 0.764, h: 0.431, hRear: 0.347, d: 0.522, weight: 35, vCov: 10, maxSpl: 144, splMethod: PEAK + ' [A15]', freqLow: 41, ampModels: 'LA4X / LA8 / LA12X', driveCapacity: 'Enclosures per output / total: LA2Xi SE 1/4, BTL 1/2 · LA4X 1/4 · LA7.16(i) 1/10 · LA12X 3/12', splByAmp: '[A15] (70°): LA2Xi SE 139 dB, BTL 144 dB; LA4X / LA7.16(i) / LA12X 144 dB', cabsPerChannel: 3, docRev: 'A15_SP_EN_1.2; A15_SPS_EN_1.2; A15 A&E specification; ' + AMPREF, notes: 'Constant curvature: 10° enclosure; line directivity N × 10°. Front view height 427 mm, side 431 mm (larger used); depth 522 mm. Rigging: A15-BUMP, A15-LIFT, A-TILT. Constant-curvature arrays are not yet modeled by the main array designer.' });
+  A('A15 Wide', { w: 0.764, h: 0.424, hRear: 0.182, d: 0.525, weight: 33, vCov: 30, maxSpl: 141, splMethod: PEAK + ' [A15]', freqLow: 42, ampModels: 'LA4X / LA8 / LA12X', driveCapacity: 'Enclosures per output / total: LA2Xi SE 1/4, BTL 1/2 · LA4X 1/4 · LA7.16(i) 1/10 · LA12X 3/12', splByAmp: '[A15] (70°): LA2Xi SE 136 dB, BTL 141 dB; LA4X / LA7.16(i) / LA12X 141 dB', cabsPerChannel: 3, docRev: 'A15_SP_EN_1.2; A15_SPS_EN_1.2; ' + AMPREF, notes: 'Constant curvature: 30° enclosure. Rigging: A15-BUMP, A15-LIFT, A-TILT. Constant-curvature arrays are not yet modeled by the main array designer.' });
+  const SUB = (model, o) => L.push(rec(LA, model, 'Subwoofer', 'subwoofer', Object.assign({ power: 'passive', status: 'current', verification: V }, o)));
+  SUB('SB15m', { w: 0.580, h: 0.439, d: 0.520, weight: 36, maxSpl: 137, splMethod: PEAK_SUB + ' [SB15_100]', freqLow: 40, freqHigh: 100, impedance: 8, impedanceText: '8 Ω', connectors: 'IN 1 × 4-point speakON; LINK 1 × 4-point speakON', ampModels: 'LA2Xi / LA4X / LA8 / LA12X', driveCapacity: 'Enclosures per output / total: LA2Xi SE 1/4, BTL 1/2 · LA4X 1/4 · LA7.16(i) 1/9 · LA12X 3/12', splByAmp: '[SB15_100]: LA2Xi SE 131 dB, BTL 137 dB; LA4X / LA7.16(i) / LA12X 137 dB', cabsPerChannel: 3, docRev: 'SB15m_SP_EN_4.0; ' + AMPREF, notes: 'Standard or cardioid. Note: the sheet footer reads "KIVA II_SPS_EN_4.0/05-20", which looks like a typo on the PDF.' });
+  SUB('SB18', { w: 0.750, h: 0.553, d: 0.707, weight: 52, maxSpl: 138, splMethod: PEAK_SUB + ' [SB18_100]', freqLow: 32, impedance: 8, impedanceText: '8 Ω', connectors: 'IN 1 × 4-point speakON; LINK 1 × 4-point speakON', ampModels: 'LA4X / LA8 / LA12X', driveCapacity: 'Enclosures per output / total: LA2Xi SE 1/4, BTL 1/2 · LA4X 1/4 · LA7.16(i) 1/6 · LA12X 3/12', splByAmp: '[SB18_100]: LA2Xi SE 133 dB, BTL 138 dB; LA4X / LA7.16(i) / LA12X 138 dB', cabsPerChannel: 3, caseType: 'SB18PLA front dolly; SB18-COV cover (kit list)', docRev: 'SB18_SPS_EN_7.0/03-21; ' + AMPREF + '; SUBS Kit List 05/2024', notes: 'Low frequency limit −10 dB: 32 Hz. Standard or cardioid. Flush four-point rigging.' });
+  SUB('KS21', { w: 0.762, h: 0.580, d: 0.602, weight: 49, maxSpl: 138, splMethod: PEAK_SUB + ' [KS21_100]', freqLow: 29, impedance: 8, impedanceText: '8 Ω', connectors: 'IN 1 × 4-point speakON; LINK 1 × 4-point speakON', ampModels: 'LA4X / LA8 / LA12X', driveCapacity: 'Enclosures per output / total: LA2Xi SE 1/4, BTL 1/2 · LA4X 1/4 · LA7.16(i) 1/8 · LA12X 2/8', splByAmp: '[KS21_100]: LA2Xi SE 131 dB, BTL 138 dB; LA4X / LA7.16(i) / LA12X 138 dB', cabsPerChannel: 2, docRev: 'KS21_SPS_EN_1.2/12-20 (in A10_SPS_EN_1.2); ' + AMPREF, notes: 'Low frequency limit −10 dB: 29 Hz [KS21_60]. Height 571–580 mm on the drawing (larger used). A10 + KS21: 1 KS21 per 2 A10 = reinforced contour (system spec).' });
+  SUB('KS28', { w: 1.34, h: 0.55, d: 0.70, weight: 79, freqLow: 25, maxSpl: 143, splMethod: PEAK_SUB + ' [KS28_100] (' + AMPREF + ')', impedance: 4, impedanceText: '4 Ω (cannot be paralleled)', driveCapacity: 'Enclosures per output / total: LA2Xi SE 1/4, PBTL 1/1 · LA12X 1/4', splByAmp: '[KS28_100]: LA2Xi SE 136 dB, PBTL 143 dB; LA12X 143 dB', cabsPerChannel: 1, frameModel: 'KS28-BUMP (flies up to 16 KS28, per kit list)', caseType: 'KS28-PLA dolly; KS28-COV cover (kit list)',
+    verification: 'partial', docRev: AMPREF + '; SUBS Kit List 05/2024', notes: 'Max SPL, impedance, drive capacity and frame are verified. Dimensions, weight and LF limit are unverified reference values — the KS28 spec sheet was not among the uploads.' });
+  ['SB28'].forEach(m => L.push(rec(LA, m, 'Subwoofer', 'subwoofer', { power: 'passive' })));
+  const X = (model, o) => L.push(rec(LA, model, 'X series', 'point-source', Object.assign({ power: 'passive', verification: 'partial', docRev: AMPREF, notes: 'Max SPL and drive capacity from the Amplification Reference. Physical and coverage data need the spec sheet.' }, o)));
+  X('5XT', { maxSpl: 121, splMethod: PEAK + ' [5XT]', impedance: 16, impedanceText: '16 Ω', driveCapacity: 'Enclosures per output / total: LA1.16i SE 3/48, BTL 2/14 · LA2Xi SE 4/16 · LA4X 4/16 · LA7.16(i) 3/48 · LA12X 6/24', splByAmp: '[5XT]: LA1.16i SE 112, BTL 120; LA2Xi SE 121; LA4X / LA7.16(i) / LA12X 121 dB' });
+  X('X4i', { maxSpl: 116, splMethod: PEAK + ' [X4]', impedance: 16, impedanceText: '16 Ω', driveCapacity: 'Enclosures per output / total: LA1.16i SE 3/48, BTL 2/12 · LA2Xi SE 4/16 · LA4X 4/16 · LA7.16(i) 4/64 · LA12X 6/24', splByAmp: '[X4]: LA1.16i SE 107, BTL 115; LA2Xi SE 116; LA4X / LA7.16(i) / LA12X 116 dB. [X4_60]: up to 110 dB' });
+  X('X8', { maxSpl: 129, splMethod: PEAK + ' [X8]', driveCapacity: 'Enclosures per output / total: LA1.16i SE 2/32, BTL 1/8 · LA2Xi SE 2/8, BTL 1/2 · LA4X 2/8 · LA7.16(i) 1/16 · LA12X 3/12', splByAmp: '[X8]: LA1.16i SE 117, BTL 124; LA2Xi SE 125, BTL 129; LA4X / LA7.16(i) / LA12X 129 dB' });
+  X('X12', { maxSpl: 136, splMethod: PEAK + ' [X12]', driveCapacity: 'Enclosures per output / total: LA1.16i BTL 1/4 · LA2Xi SE 1/4, BTL 1/2 · LA4X 1/4 · LA7.16(i) 1/14 · LA12X 3/12', splByAmp: '[X12]: LA1.16i BTL 131; LA2Xi SE 131, BTL 136; LA4X / LA7.16(i) / LA12X 136 dB' });
+  X('X15 HiQ', { maxSpl: 138, splMethod: PEAK + ' [X15]', driveCapacity: 'Enclosures per output / total: LA2Xi SE 1/2 · LA4X 1/2 · LA7.16(i) 1/8 · LA12X 3/6', splByAmp: '[X15]: LA2Xi SE 133; LA4X / LA7.16(i) / LA12X 138 dB' });
+  const AMP = (model, o) => L.push(rec(LA, model, 'Amplified controller', 'amplifier', Object.assign({ status: 'current', verification: 'partial', docRev: AMPREF, notes: 'Output power from the Amplification Reference (CEA-2006/490A, 1 kHz, all channels driven). Physical, AC current and case data need the controller spec sheet.' }, o)));
+  AMP('LA12X', { ampPower: '4 × 700 W @16 Ω · 4 × 1400 W @8 Ω · 4 × 2600 W @4 Ω · 4 × 3300 W @2.7 Ω' });
+  AMP('LA7.16', { model: 'LA7.16(i)', ampPower: '16 × 580 W @16 Ω · 16 × 920 W @8 Ω · 16 × 1000 W @4 Ω' });
+  AMP('LA4X', { ampPower: '4 × 500 W @16 Ω · 4 × 1000 W @8 Ω and @4 Ω' });
+  AMP('LA2Xi', { ampPower: 'SE 4 × 190 W @16 Ω, 4 × 360 W @8 Ω, 4 × 640 W @4 Ω · BTL 2 × 710 W @16 Ω, 2 × 1260 W @8 Ω · PBTL 1 × 2550 W @4 Ω' });
+  AMP('LA1.16i', { ampPower: 'SE 16 × 40 W @16 Ω, 16 × 80 W @8 Ω, 16 × 120 W @4 Ω · BTL 8 × 160 W @16 Ω, 8 × 230 W @8 Ω' });
   ['LA4', 'LA8'].forEach(m => L.push(rec(LA, m, 'Amplified controller', 'amplifier', { status: 'legacy' })));
-  ['LA4X', 'LA12X', 'LA7.16'].forEach(m => L.push(rec(LA, m, 'Amplified controller', 'amplifier')));
   L.push(rec(LA, 'P1', 'Processor', 'processor'));
   // JBL
   ['VRX928LA', 'VRX932LA', 'VRX932LA-1'].forEach(m => L.push(rec(J, m, 'VRX', 'line-array', { arrayType: 'constant' })));
-  L.push(rec(J, 'VTX A12', 'VTX A', 'line-array', { arrayType: 'variable', power: 'passive', hCov: 90, verification: ref, notes: 'Only horizontal coverage entered (reference). All other data missing.' }));
+  L.push(rec(J, 'VTX A12', 'VTX A', 'line-array', { arrayType: 'variable', power: 'passive', hCov: 90, verification: ref, notes: 'Only horizontal coverage entered (unverified reference). All other data missing.' }));
   ['VTX A6', 'VTX A8', 'VTX V20', 'VTX V25', 'VTX V25-II'].forEach(m => L.push(rec(J, m, m.startsWith('VTX A') ? 'VTX A' : 'VTX V', 'line-array', { arrayType: 'variable', power: 'passive' })));
   ['VRX918S', 'VTX B15', 'VTX B18', 'VTX B28', 'VTX G28', 'VTX S28'].forEach(m => L.push(rec(J, m, 'Subwoofer', 'subwoofer')));
   ['AC Series (model TBD)', 'SRX Series (model TBD)', 'VRX point-source (model TBD)'].forEach(m => L.push(rec(J, m, 'Fill', 'point-source')));
   ['Crown I-Tech (model TBD)'].forEach(m => L.push(rec(J, m, 'Amplifier', 'amplifier')));
   // Meyer Sound (self-powered)
-  L.push(rec(M, 'LEOPARD', 'LEO family', 'line-array', { arrayType: 'variable', power: 'self-powered', hCov: 110, verification: ref, notes: 'Only horizontal coverage entered (reference). All other data missing.' }));
+  L.push(rec(M, 'LEOPARD', 'LEO family', 'line-array', { arrayType: 'variable', power: 'self-powered', hCov: 110, verification: ref, notes: 'Only horizontal coverage entered (unverified reference). All other data missing.' }));
   ['MINA', 'LINA', 'LYON', 'LEO', 'PANTHER', 'MICA', "M'elodie", 'MILO'].forEach(m => L.push(rec(M, m, 'Line array', 'line-array', { arrayType: 'variable', power: 'self-powered', status: ['MICA', "M'elodie", 'MILO', 'MINA'].includes(m) ? 'legacy' : 'unknown' })));
   ['750-LFC', '900-LFC', '1100-LFC', '2100-LFC', '700-HP'].forEach(m => L.push(rec(M, m, 'Subwoofer', 'subwoofer', { power: 'self-powered' })));
   ['UPJunior', 'UPA-1P', 'ULTRA-X20', 'ULTRA-X40', 'ULTRA-X80'].forEach(m => L.push(rec(M, m, 'Point source', 'point-source', { power: 'self-powered' })));
   ['GALAXY 408', 'GALAXY 816', 'GALAXY 816-AES3'].forEach(m => L.push(rec(M, m, 'Processor', 'processor')));
+  L.forEach(r => r.libVersion = LIB_VERSION);
   return L;
+}
+/* Bring a saved project's library up to date: untouched default records are replaced, new records added,
+   records the owner edited ('user') or added are kept as they are. Returns true when something changed. */
+function upgradeLibrary(lib) {
+  if (!Array.isArray(lib)) return false;
+  const def = defaultLibrary(), byId = new Map(lib.map((r, i) => [r.id, i]));
+  let changed = false;
+  for (const d of def) {
+    const i = byId.get(d.id);
+    if (i === undefined) { lib.push(d); changed = true; }
+    else if (lib[i].verification !== 'user' && (lib[i].libVersion || 1) < LIB_VERSION) { lib[i] = d; changed = true; }
+  }
+  // the old generic 'A10' / 'A15' records are replaced by Focus and Wide versions
+  for (const old of ['l-acoustics-a10', 'l-acoustics-a15']) { const i = lib.findIndex(r => r.id === old && r.verification === 'missing'); if (i >= 0) { lib.splice(i, 1); changed = true; } }
+  return changed;
 }
 const GEOMETRY_FIELDS = ['h', 'hCov', 'splayMax'];
 function missingFor(cab, fields) { return fields.filter(f => !isNum(cab[f])); }
@@ -293,13 +346,14 @@ function reverb(p, opt) {
    Side-plane coordinates: u = horizontal distance toward audience from array hinge line, z = height AFF.
    Tilt is downward angle of each cabinet axis (positive = down). Cabinets hinge at front edges. */
 function arrayGeom(cab, tilts, lock, trim) {
-  const h = cab.h, d = isNum(cab.d) ? cab.d : 0.5;
+  const h = cab.h, d = isNum(cab.d) ? cab.d : 0.5, hr = isNum(cab.hRear) && cab.hRear > 0 && cab.hRear <= h ? cab.hRear : h, off = (h - hr) / 2;
   let P = { u: 0, z: 0 };
   const boxes = [];
   for (const t of tilts) {
     const tr = rad(t), a = { u: Math.cos(tr), z: -Math.sin(tr) }, f = { u: -Math.sin(tr), z: -Math.cos(tr) };
     const BF = { u: P.u + f.u * h, z: P.z + f.z * h };
-    const corners = [{ ...P }, BF, { u: BF.u - a.u * d, z: BF.z - a.z * d }, { u: P.u - a.u * d, z: P.z - a.z * d }];
+    const RT = { u: P.u - a.u * d + f.u * off, z: P.z - a.z * d + f.z * off }, RB = { u: RT.u + f.u * hr, z: RT.z + f.z * hr };
+    const corners = [{ ...P }, BF, RB, RT];
     boxes.push({ tilt: t, corners, center: { u: P.u + f.u * h / 2, z: P.z + f.z * h / 2 } });
     P = BF;
   }
@@ -475,7 +529,7 @@ function designMains(p, pts) {
   if (d.mode === 'auto') pool = lib.filter(c => c.category === 'line-array');
   else if (d.mode === 'mfr') pool = lib.filter(c => c.category === 'line-array' && c.manufacturer === d.manufacturer);
   else pool = lib.filter(c => c.id === d.model);
-  const unusable = pool.filter(c => !usableLineArray(c)).map(c => ({ cab: c, missing: missingFor(c, GEOMETRY_FIELDS) }));
+  const unusable = pool.filter(c => !usableLineArray(c)).map(c => ({ cab: c, missing: missingFor(c, GEOMETRY_FIELDS), reason: c.arrayType === 'constant' ? 'constant-curvature array, not yet modeled' : 'missing ' + missingFor(c, GEOMETRY_FIELDS).join(', ') }));
   const evals = pool.filter(usableLineArray).map(c => evalSystem(p, c, layout, pts, need));
   const rank = e => [e.meets ? 0 : 1, -Math.floor(e.covPct / 5), isNum(e.weight) ? e.weight : 1e9, e.totalCab];
   evals.sort((a, b) => { const A = rank(a), B = rank(b); for (let i = 0; i < A.length; i++) if (A[i] !== B[i]) return A[i] - B[i]; return 0; });
@@ -517,7 +571,7 @@ function compute(p) {
   if (!mains.evals.length) add('crit', 'Main arrays', 'No selected cabinet has the minimum data (height, horizontal coverage, max splay) to calculate a design.');
   if (ch) {
     ch.arrays.forEach(a => { if (a.error) add('crit', a.name, a.error); (a.checks || []).forEach(c => add(c.s, a.name, c.t)); });
-    if (ch.cab.verification !== 'verified') add('warn', 'Library', `${ch.cab.model} data is ${ch.cab.verification === 'user' ? 'user supplied' : 'unverified reference data'} — not Manufacturer Verified.`);
+    if (ch.cab.verification !== 'verified') add('warn', 'Library', `${ch.cab.model} data is ${({ user: 'user supplied', partial: 'only partly verified', reference: 'unverified reference data' })[ch.cab.verification] || 'missing'} — not fully Manufacturer Verified.`);
     if (ch.covPct < 90) add('warn', 'Coverage', `Geometric main-array coverage ${ch.covPct.toFixed(0)}% of listening area — supplemental fills likely required (Phase 3).`);
     ch.arrays.filter(a => a.sol).forEach(a => {
       const x0 = a.x - (ch.cab.w || 0.5) / 2, x1 = a.x + (ch.cab.w || 0.5) / 2;
@@ -560,7 +614,7 @@ function demoProject() {
 }
 
 /* ---------- CSV ---------- */
-const CSV_COLS = ['id', 'manufacturer', 'model', 'family', 'category', 'status', 'power', 'arrayType', ...FIELDS, 'splayAngles', 'hCovOptions', 'splMethod', 'frameModel', 'voltage', 'powerConnector', 'caseType', 'docUrl', 'docRev', 'verification', 'notes'];
+const CSV_COLS = ['id', 'manufacturer', 'model', 'family', 'category', 'status', 'power', 'arrayType', ...FIELDS, 'splayAngles', 'hCovOptions', 'splMethod', 'frameModel', 'voltage', 'powerConnector', 'caseType', 'impedanceText', 'connectors', 'ampModels', 'driveCapacity', 'splByAmp', 'ampPower', 'docUrl', 'docRev', 'verification', 'libVersion', 'notes'];
 function libToCSV(lib) {
   const q = v => { if (v === null || v === undefined) return ''; const s = Array.isArray(v) ? v.join(';') : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   return [CSV_COLS.join(','), ...lib.map(r => CSV_COLS.map(c => q(r[c])).join(','))].join('\n');
@@ -634,11 +688,19 @@ function tests() {
   ok('Missing cabinet height blocks design (no fabricated result)', !R2.chosen && R2.mains.unusable.length === 1);
   const dp3 = demoProject(); dp3.room.ceiling = 3; dp3.room.rigHeight = 3; dp3.room.topTrim = 3; dp3.room.minBottom = 2.9; const R3 = compute(dp3);
   ok('Extreme low ceiling flagged critical', R3.status === 'crit');
-  ok('CSV round trip preserves records', csvToLib(libToCSV(defaultLibrary())).find(r => r.id === 'l-acoustics-k2').splayAngles.length === 16);
+  ok('CSV round trip preserves records', csvToLib(libToCSV(defaultLibrary())).find(r => r.id === 'l-acoustics-k2').splayAngles.length === 8);
+  const k2 = defaultLibrary().find(r => r.id === 'l-acoustics-k2');
+  ok('K2 from spec sheet K2_SPS_EN_3.1: 1338 × 354/286 × 400 mm, 56 kg, angles 0.25–10°', k2.w === 1.338 && k2.h === 0.354 && k2.hRear === 0.286 && k2.d === 0.4 && k2.weight === 56 && k2.splayAngles.join() === '0.25,1,2,3,4,5,7.5,10' && k2.verification === 'verified');
+  const tw = arrayGeom({ h: 0.354, hRear: 0.286, d: 0.4 }, [0], 'top', 10);
+  ok('Wedge enclosure: rear corners sit inside front height', near(tw.top, 10, 1e-9) && near(tw.length, 0.354, 1e-9) && near(tw.boxes[0].corners[3].z, 10 - 0.034, 1e-9));
+  const old = defaultLibrary().map(r => ({ ...r, libVersion: 1 })); old.find(r => r.id === 'l-acoustics-k3').verification = 'user'; old.find(r => r.id === 'l-acoustics-k3').weight = 99;
+  const up = old.filter(r => !/a10-|a15-/.test(r.id)); up.push(rec('L-Acoustics', 'A10', 'A series', 'line-array'));
+  ok('Library upgrade replaces untouched records, keeps user edits, swaps A10 for Focus/Wide', upgradeLibrary(up) && up.find(r => r.id === 'l-acoustics-k3').weight === 99 && up.find(r => r.id === 'l-acoustics-k2').libVersion === LIB_VERSION && !up.some(r => r.id === 'l-acoustics-a10') && up.some(r => r.id === 'l-acoustics-a10-focus'));
+  ok('No data values on missing-data records', defaultLibrary().filter(r => r.verification === 'missing').every(r => FIELDS.every(f => r[f] === null)));
   return T;
 }
 
-const TD = { FT, LB, BANDS, units, speedOfSound, MATERIALS, PROFILES, SEATING, FIELDS, GEOMETRY_FIELDS, defaultMaterials, defaultLibrary, rec, missingFor, usableLineArray, roomGeo, zoneCapacity, zoneRows, samplePoints, reverb, arrayGeom, quantSplay, solveArray, inWedge, hdist, splAt, vertCovered, boxXYZ, arrayLayout, designMains, compute, demoProject, libToCSV, csvToLib, tests, uid, isNum, deg, rad, wrap180, clamp };
+const TD = { LIB_VERSION, upgradeLibrary, FT, LB, BANDS, units, speedOfSound, MATERIALS, PROFILES, SEATING, FIELDS, GEOMETRY_FIELDS, defaultMaterials, defaultLibrary, rec, missingFor, usableLineArray, roomGeo, zoneCapacity, zoneRows, samplePoints, reverb, arrayGeom, quantSplay, solveArray, inWedge, hdist, splAt, vertCovered, boxXYZ, arrayLayout, designMains, compute, demoProject, libToCSV, csvToLib, tests, uid, isNum, deg, rad, wrap180, clamp };
 root.TD = TD;
 if (typeof module !== 'undefined') module.exports = TD;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -648,7 +710,7 @@ if (typeof module !== 'undefined') module.exports = TD;
 const { units: Un, isNum, FT } = TD;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const APP_VERSION = '1.01';
+const APP_VERSION = '1.02';
 let installEvt = null, swUpdate = null;
 const KEY = 'tdad.projects.v1', CUR = 'tdad.current.v1', DELK = 'tdad.deleted.v1';
 
@@ -666,6 +728,9 @@ function migrate(p) {
   p.settings.spares = Object.assign({}, d.settings.spares, p.settings.spares || {});
   p.design.overrides = p.design.overrides || {};
   p.materials = p.materials || d.materials; p.library = p.library || d.library;
+  // Spec-sheet library updates: untouched records refresh; the owner's edits are kept.
+  // Saved back without changing the project's date, so sync never treats it as a newer edit.
+  if (TD.upgradeLibrary(p.library)) { try { const all = readAll(); if (all[p.id]) { all[p.id] = p; writeAll(all); } } catch (e) { } }
   return p;
 }
 function readDel() { try { return JSON.parse(localStorage.getItem(DELK) || '{}') || {}; } catch (e) { return {}; } }
@@ -700,9 +765,9 @@ const fW = kg => isNum(kg) ? `${Math.round(Un.wt(kg, U())).toLocaleString()} ${w
 const fA = m2 => `${Math.round(Un.area(m2, U())).toLocaleString()} ${Un.au(U())}`;
 const fV = m3 => `${Math.round(Un.vol(m3, U())).toLocaleString()} ${Un.vu(U())}`;
 const fD = (v, dp = 1) => isNum(v) ? v.toFixed(dp) : '—';
-const TAGS = { mv: 'Manufacturer Verified', us: 'User Supplied', calc: 'Calculated', est: 'Estimated', miss: 'Missing Data', val: 'Requires Engineering Validation', ref: 'Unverified Reference' };
+const TAGS = { pv: 'Partly Verified', mv: 'Manufacturer Verified', us: 'User Supplied', calc: 'Calculated', est: 'Estimated', miss: 'Missing Data', val: 'Requires Engineering Validation', ref: 'Unverified Reference' };
 const tag = k => `<span class="tag t-${k}">${TAGS[k]}</span>`;
-const verTag = v => tag({ verified: 'mv', user: 'us', reference: 'ref', missing: 'miss' }[v] || 'miss');
+const verTag = v => tag({ verified: 'mv', partial: 'pv', user: 'us', reference: 'ref', missing: 'miss' }[v] || 'miss');
 
 /* ---------- Path get/set on the single project model ---------- */
 function getP(path) { return path.split('.').reduce((o, k) => o == null ? undefined : o[k], P); }
@@ -745,7 +810,7 @@ document.addEventListener('change', e => {
   const el = e.target.closest('[data-p]'); if (!el) return;
   const path = el.dataset.p, v = parseField(el);
   setP(path, v);
-  if (path.startsWith('library.')) { const i = +path.split('.')[1]; if (P.library[i] && !path.endsWith('verification')) { if (P.library[i].verification !== 'verified') P.library[i].verification = 'user'; } }
+  if (path.startsWith('library.')) { const i = +path.split('.')[1]; if (P.library[i] && !path.endsWith('verification')) P.library[i].verification = 'user'; }  // any edit = your own value; library updates never overwrite it
   if (path === 'profile.id' && TD.PROFILES[v]) P.profile = { id: v, ...TD.PROFILES[v] };
   if (path === 'settings.theme') document.body.dataset.mode = v;
   commit();
@@ -911,7 +976,7 @@ VIEWS.library = () => {
   const list = L.map((c, i) => ({ c, i })).filter(({ c }) => (!f.m || c.manufacturer === f.m) && (!f.c || c.category === f.c));
   const mfrs = [...new Set(L.map(c => c.manufacturer))], cats = [...new Set(L.map(c => c.category))];
   return `<h2>Speaker Library</h2><p class="sub">Editable equipment database. Entries are starting records requiring verification against current manufacturer documentation. Missing values are never substituted.</p>
-  <div class="note">No record is Manufacturer Verified. A few records carry Unverified Reference values (commonly published figures) so the sample design can run; check every field against the current spec sheet, then set status to Manufacturer Verified with the document revision.</div>
+  <div class="note">${(() => { const n = k => P.library.filter(c => c.verification === k).length; return `${n('verified')} records are Manufacturer Verified from L-Acoustics spec sheets and the Amplification Reference, ${n('partial')} are Partly Verified (verified fields are listed in each record's notes) and ${n('reference')} still carry Unverified Reference values.`; })()} Open a record to see its source document and revision. Missing values are never filled in.</div>
   <div class="actions"><select id="lfm" style="width:auto"><option value="">All manufacturers</option>${mfrs.map(m => `<option${f.m === m ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>
   <select id="lfc" style="width:auto"><option value="">All categories</option>${cats.map(m => `<option${f.c === m ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>
   <button data-a="addcab">Add record</button><button data-a="libexport">Export JSON / CSV</button><button data-a="libimport">Import JSON / CSV</button><button data-a="resetlib">Restore default library</button></div>
@@ -927,12 +992,13 @@ PROPS.library = () => {
   const sec = (t, h) => `<h3 style="margin-top:14px">${t}</h3><div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">${h}</div>`;
   return `<h3>${esc(c.manufacturer)} ${esc(c.model)}</h3>${verTag(c.verification)}<p class="sub" style="margin-top:6px">${esc(c.notes)}</p>
   <div class="actions"><button class="sm" data-a="dupcab" data-i="${i}">Duplicate</button><button class="sm danger" data-a="delcab" data-i="${i}">Delete</button></div>
-  ${sec('Identification', F('Manufacturer', p + '.manufacturer', 'txt') + F('Model', p + '.model', 'txt') + F('Family', p + '.family', 'txt') + F('Category', p + '.category', 'sel', { opts: [['line-array', 'Line array'], ['subwoofer', 'Subwoofer'], ['point-source', 'Point source / fill'], ['amplifier', 'Amplifier'], ['processor', 'Processor'], ['network', 'Network'], ['accessory', 'Rigging accessory']] }) + F('Current / legacy', p + '.status', 'sel', { opts: [['current', 'Current'], ['legacy', 'Legacy'], ['unknown', 'Unknown']] }) + F('Data status', p + '.verification', 'sel', { opts: [['missing', 'Missing data'], ['reference', 'Unverified reference'], ['user', 'User supplied'], ['verified', 'Manufacturer verified']] }) + F('Documentation URL', p + '.docUrl', 'txt') + F('Doc revision', p + '.docRev', 'txt'))}
-  ${sec('Physical', F('Width', p + '.w', 'len') + F('Height', p + '.h', 'len') + F('Depth', p + '.d', 'len') + F('Weight', p + '.weight', 'wt'))}
+  ${sec('Identification', F('Manufacturer', p + '.manufacturer', 'txt') + F('Model', p + '.model', 'txt') + F('Family', p + '.family', 'txt') + F('Category', p + '.category', 'sel', { opts: [['line-array', 'Line array'], ['subwoofer', 'Subwoofer'], ['point-source', 'Point source / fill'], ['amplifier', 'Amplifier'], ['processor', 'Processor'], ['network', 'Network'], ['accessory', 'Rigging accessory']] }) + F('Current / legacy', p + '.status', 'sel', { opts: [['current', 'Current'], ['legacy', 'Legacy'], ['unknown', 'Unknown']] }) + F('Data status', p + '.verification', 'sel', { opts: [['missing', 'Missing data'], ['reference', 'Unverified reference'], ['partial', 'Partly verified'], ['user', 'User supplied'], ['verified', 'Manufacturer verified']] }) + F('Documentation URL', p + '.docUrl', 'txt') + F('Doc revision', p + '.docRev', 'txt'))}
+  ${sec('Physical', F('Width', p + '.w', 'len') + F('Height (front)', p + '.h', 'len') + F('Height (rear)', p + '.hRear', 'len') + F('Depth', p + '.d', 'len') + F('Weight', p + '.weight', 'wt'))}
   ${sec('Acoustic', F('Horizontal coverage', p + '.hCov', 'num', { u: '°' }) + F('H coverage options', p + '.hCovOptions', 'list') + F('Vertical coverage', p + '.vCov', 'num', { u: '°' }) + F('Max SPL @1 m', p + '.maxSpl', 'num', { u: 'dB' }) + F('SPL method', p + '.splMethod', 'txt') + F('Low-frequency limit', p + '.freqLow', 'num', { u: 'Hz' }))}
   ${sec('Array', F('Array type', p + '.arrayType', 'sel', { opts: [['', '—'], ['variable', 'Variable splay'], ['constant', 'Constant curvature']] }) + F('Min splay', p + '.splayMin', 'num', { u: '°' }) + F('Max splay', p + '.splayMax', 'num', { u: '°' }) + F('Splay angle list', p + '.splayAngles', 'list') + F('Max cabinets / array', p + '.maxPerArray', 'num') + F('Fly frame model', p + '.frameModel', 'txt') + F('Fly frame weight', p + '.frameWeight', 'wt'))}
-  ${sec('Electrical', F('Power', p + '.power', 'sel', { opts: [['', '—'], ['passive', 'Passive'], ['self-powered', 'Self-powered']] }) + F('Nominal impedance', p + '.impedance', 'num', { u: 'Ω' }) + F('Cabinets / channel', p + '.cabsPerChannel', 'num') + F('Typical current', p + '.currentTypical', 'num', { u: 'A' }) + F('Max current', p + '.currentMax', 'num', { u: 'A' }) + F('Power connector', p + '.powerConnector', 'txt'))}
+  ${sec('Electrical', F('Power', p + '.power', 'sel', { opts: [['', '—'], ['passive', 'Passive'], ['self-powered', 'Self-powered']] }) + F('Nominal impedance', p + '.impedance', 'num', { u: 'Ω' }) + F('Impedance (detail)', p + '.impedanceText', 'txt') + F('Connectors', p + '.connectors', 'txt') + F('Amplified by', p + '.ampModels', 'txt') + F('Cabinets / channel', p + '.cabsPerChannel', 'num') + F('Typical current', p + '.currentTypical', 'num', { u: 'A' }) + F('Max current', p + '.currentMax', 'num', { u: 'A' }) + F('Power connector', p + '.powerConnector', 'txt'))}
   ${sec('Transport', F('Case type', p + '.caseType', 'txt') + F('Cabinets / case', p + '.cabsPerCase', 'num') + F('Case width', p + '.caseW', 'len') + F('Case height', p + '.caseH', 'len') + F('Case depth', p + '.caseD', 'len') + F('Empty case weight', p + '.caseEmptyWt', 'wt'))}
+  <h3 style="margin-top:14px">Amplification</h3>${F('Drive capacity', p + '.driveCapacity', 'area')}${F('Max SPL by controller', p + '.splByAmp', 'area')}${F('Controller output power', p + '.ampPower', 'area')}
   <div style="margin-top:10px">${F('Notes', p + '.notes', 'area')}</div>`;
 };
 
@@ -954,7 +1020,7 @@ VIEWS.mains = () => {
   ${F('Event profile', 'profile.id', 'sel', { opts: Object.entries(TD.PROFILES).map(([k, v]) => [k, v.n]) })}
   </div><div class="grid" style="margin-top:10px">${F('Target continuous SPL', 'profile.cont', 'num', { u: 'dB' + P.profile.w })}${F('Target peak SPL', 'profile.peak', 'num', { u: 'dB' })}${F('Required headroom', 'profile.head', 'num', { u: 'dB' })}${F('Max front-to-back variation', 'profile.fb', 'num', { u: 'dB' })}${F('Max side-to-side variation', 'profile.ss', 'num', { u: 'dB' })}${F('Max acceptable throw', 'profile.throwMax', 'num', { u: 'ft' })}${F('Measurement weighting', 'profile.w', 'sel', { opts: [['A', 'A'], ['C', 'C'], ['Z', 'Z']] })}${F('Low-frequency target', 'profile.low', 'num', { u: 'Hz' })}</div>
   <p class="note info">Required far-seat capability = target peak + headroom = <b class="num">${M.need} dB</b>. Event profile values are editable starting assumptions.</p></div>
-  ${M.unusable.length ? `<details class="calc"><summary>${M.unusable.length} cabinets excluded — insufficient data</summary><p class="sub" style="margin-top:8px">${M.unusable.map(u => `${esc(u.cab.manufacturer)} ${esc(u.cab.model)} (missing ${u.missing.join(', ')})`).join(' · ')}</p><p class="note">Enter verified height, horizontal coverage and maximum splay in the Speaker Library to include these models.</p></details>` : ''}
+  ${M.unusable.length ? `<details class="calc"><summary>${M.unusable.length} cabinets excluded — insufficient data</summary><p class="sub" style="margin-top:8px">${M.unusable.map(u => `${esc(u.cab.manufacturer)} ${esc(u.cab.model)} (${esc(u.reason)})`).join(' · ')}</p><p class="note">Enter verified height, horizontal coverage and maximum splay in the Speaker Library to include variable-splay models. Constant-curvature models (A Series, VRX) need their own calculation, planned for a later version.</p></details>` : ''}
   ${!ch ? `<div class="panel"><h3>No design</h3><p>No cabinet in the selected scope has enough data to calculate a design. Nothing is estimated in its place.</p></div>` : `
   ${M.evals.length > 1 ? `<div class="panel scroll"><h3>Candidates evaluated</h3><table><thead><tr><th>Model</th><th>Meets constraints</th><th class="n">Cabinets</th><th class="n">Geo coverage</th><th class="n">Weight (cab.)</th><th class="n">Min est. level</th></tr></thead><tbody>${M.evals.map((e, i) => `<tr class="${i === 0 ? 'sel' : ''}"><td>${esc(e.cab.manufacturer)} <b>${esc(e.cab.model)}</b>${i === 0 ? ' <span class="tag t-calc">selected</span>' : ''}</td><td>${e.meets ? '<span class="tag t-mv">yes</span>' : '<span class="tag t-miss">no</span>'}</td><td class="n">${e.totalCab}</td><td class="n">${e.covPct.toFixed(0)}%</td><td class="n">${fW(e.weight)}</td><td class="n">${fD(e.splMin, 0)} dB</td></tr>`).join('')}</tbody></table><p class="sub" style="margin-top:6px">Ranking: meets constraints → geometric coverage (5 % bands) → lowest cabinet weight → fewest cabinets.</p></div>` : ''}
   <div class="panel scroll"><h3>Array schedule — ${esc(ch.cab.manufacturer)} ${esc(ch.cab.model)} ${verTag(ch.cab.verification)}</h3><table><thead><tr><th>Array</th><th class="n">x</th><th class="n">y</th><th class="n">Azimuth</th><th class="n">Qty</th><th class="n">Range</th><th class="n">Top</th><th class="n">Bottom</th><th class="n">Length</th><th class="n">Site</th><th class="n">Near / far</th><th class="n">Far est.</th><th class="n">Headroom</th><th class="n">Weight</th></tr></thead><tbody>

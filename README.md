@@ -28,6 +28,17 @@ Offline mode needs HTTPS, which GitHub Pages provides. Opening `index.html` stra
 
 Open it once while online. After that it runs with no connection. The top bar shows **Offline** when there's no network.
 
+## Speaker library data (v1.02)
+
+L-Acoustics records now come from official documents the owner supplied. Each record shows its source document and revision.
+
+- **Manufacturer Verified** (from spec sheets): K2 (K2_SPS_EN_3.1), K3 (K3_SP_EN_1.0), KIVA II (KIVA II_SPS_EN_4.0), A10 Focus and A10 Wide (A10_SPS_EN_1.2), A15 Focus and A15 Wide (A15_SP_EN_1.2), KS21 (KS21_SPS_EN_1.2), SB18 (SB18_SPS_EN_7.0), SB15m (SB15m_SP_EN_4.0).
+- **Partly Verified**: K1, KARA II and KS28 (max SPL, drive capacity and frames verified; other values still need their spec sheets), X series fills and the LA amplified controllers (Amplification Reference v16.0).
+- Amplification data from the **Amplification Reference technical bulletin v16.0**: how many cabinets each controller output drives, maximum SPL per controller, and controller output power. Used by the Amplification module when it is built.
+- Wedge-shaped cabinets now use their real front and rear heights, so trim heights are more accurate.
+- A Series cabinets are constant curvature (fixed 10° or 30° enclosures). They are in the library but the main array designer does not model them yet.
+- When the library is updated, records you edited yourself are kept. Updating does not change a project's date, so it never wins a sync over a real edit.
+
 ## Sync across devices (new in v1.01)
 
 Use the same projects on your laptop, phone and tablet. The card is on the **Project Dashboard**.

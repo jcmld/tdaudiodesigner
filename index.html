@@ -167,17 +167,18 @@ const SEATING = {
    NOT checked against a current manufacturer spec sheet. null = Missing Data. Never treated as Manufacturer Verified. */
 const FIELDS = ['w', 'h', 'hRear', 'd', 'weight', 'hCov', 'vCov', 'maxSpl', 'freqLow', 'freqHigh', 'splayMin', 'splayMax', 'maxPerArray', 'frameWeight', 'impedance', 'cabsPerChannel', 'currentTypical', 'currentMax', 'cabsPerCase', 'caseW', 'caseH', 'caseD', 'caseEmptyWt'];
 function rec(m, model, family, cat, o) {
-  const r = { id: slug(m + '-' + model), manufacturer: m, model, family, category: cat, status: 'unknown', power: null, arrayType: null, hCovOptions: null, splayAngles: null, splMethod: null, frameModel: null, voltage: null, powerConnector: null, signal: null, caseType: null, impedanceText: null, connectors: null, ampModels: null, driveCapacity: null, splByAmp: null, ampPower: null, docUrl: null, docRev: null, verification: 'missing', notes: '' };
+  const r = { id: slug(m + '-' + model), manufacturer: m, model, family, category: cat, status: 'unknown', power: null, arrayType: null, hCovOptions: null, splayAngles: null, splMethod: null, frameModel: null, voltage: null, powerConnector: null, signal: null, caseType: null, impedanceText: null, currentText: null, connectors: null, ampModels: null, driveCapacity: null, splByAmp: null, ampPower: null, docUrl: null, docRev: null, verification: 'missing', notes: '' };
   FIELDS.forEach(f => r[f] = null);
   return Object.assign(r, o || {});
 }
 /* Library revision. Raising it updates untouched (non user-edited) records in saved projects. */
-const LIB_VERSION = 2;
+const LIB_VERSION = 3;
 /* Sources (L-Acoustics, uploaded by the owner 2026-11-29):
    K2_SPS_EN_3.1/07-24 · K3_SP_EN_1.0/10-20 · KIVA II_SPS_EN_4.0/05-20 · A10_SPS_EN_1.2/05-20 (A10 Focus, A10 Wide, KS21_SPS_EN_1.2/12-20)
    A15_SP_EN_1.2 and A15_SPS_EN_1.2 (A15 Focus, A15 Wide) · SB18_SPS_EN_7.0/03-21 · SB15m_SP_EN_4.0
    Amplification Reference technical bulletin v16.0 (drive capacity, max SPL per controller, controller output power)
    KARA II and SUBS Configuration and Kit Lists 05/2024 (frame and controller pairings only).
+   Added in library v3: KS28_SPS_EN_3.0/05-21 · JBL VRX932LAP spec sheet (© 2007) · Meyer UPJ-1P datasheet 04.134.097.01 C4 (© 2020).
    Dimensions in metres: h = front height, hRear = rear height (wedge-shaped enclosures), w = widest width, d = depth. */
 const AMPREF = 'Amplification Reference TB v16.0';
 const PEAK = 'Peak level at 1 m, free field, pink noise crest factor 4 (preset in brackets)';
@@ -210,8 +211,8 @@ function defaultLibrary() {
   SUB('SB15m', { w: 0.580, h: 0.439, d: 0.520, weight: 36, maxSpl: 137, splMethod: PEAK_SUB + ' [SB15_100]', freqLow: 40, freqHigh: 100, impedance: 8, impedanceText: '8 Ω', connectors: 'IN 1 × 4-point speakON; LINK 1 × 4-point speakON', ampModels: 'LA2Xi / LA4X / LA8 / LA12X', driveCapacity: 'Enclosures per output / total: LA2Xi SE 1/4, BTL 1/2 · LA4X 1/4 · LA7.16(i) 1/9 · LA12X 3/12', splByAmp: '[SB15_100]: LA2Xi SE 131 dB, BTL 137 dB; LA4X / LA7.16(i) / LA12X 137 dB', cabsPerChannel: 3, docRev: 'SB15m_SP_EN_4.0; ' + AMPREF, notes: 'Standard or cardioid. Note: the sheet footer reads "KIVA II_SPS_EN_4.0/05-20", which looks like a typo on the PDF.' });
   SUB('SB18', { w: 0.750, h: 0.553, d: 0.707, weight: 52, maxSpl: 138, splMethod: PEAK_SUB + ' [SB18_100]', freqLow: 32, impedance: 8, impedanceText: '8 Ω', connectors: 'IN 1 × 4-point speakON; LINK 1 × 4-point speakON', ampModels: 'LA4X / LA8 / LA12X', driveCapacity: 'Enclosures per output / total: LA2Xi SE 1/4, BTL 1/2 · LA4X 1/4 · LA7.16(i) 1/6 · LA12X 3/12', splByAmp: '[SB18_100]: LA2Xi SE 133 dB, BTL 138 dB; LA4X / LA7.16(i) / LA12X 138 dB', cabsPerChannel: 3, caseType: 'SB18PLA front dolly; SB18-COV cover (kit list)', docRev: 'SB18_SPS_EN_7.0/03-21; ' + AMPREF + '; SUBS Kit List 05/2024', notes: 'Low frequency limit −10 dB: 32 Hz. Standard or cardioid. Flush four-point rigging.' });
   SUB('KS21', { w: 0.762, h: 0.580, d: 0.602, weight: 49, maxSpl: 138, splMethod: PEAK_SUB + ' [KS21_100]', freqLow: 29, impedance: 8, impedanceText: '8 Ω', connectors: 'IN 1 × 4-point speakON; LINK 1 × 4-point speakON', ampModels: 'LA4X / LA8 / LA12X', driveCapacity: 'Enclosures per output / total: LA2Xi SE 1/4, BTL 1/2 · LA4X 1/4 · LA7.16(i) 1/8 · LA12X 2/8', splByAmp: '[KS21_100]: LA2Xi SE 131 dB, BTL 138 dB; LA4X / LA7.16(i) / LA12X 138 dB', cabsPerChannel: 2, docRev: 'KS21_SPS_EN_1.2/12-20 (in A10_SPS_EN_1.2); ' + AMPREF, notes: 'Low frequency limit −10 dB: 29 Hz [KS21_60]. Height 571–580 mm on the drawing (larger used). A10 + KS21: 1 KS21 per 2 A10 = reinforced contour (system spec).' });
-  SUB('KS28', { w: 1.34, h: 0.55, d: 0.70, weight: 79, freqLow: 25, maxSpl: 143, splMethod: PEAK_SUB + ' [KS28_100] (' + AMPREF + ')', impedance: 4, impedanceText: '4 Ω (cannot be paralleled)', driveCapacity: 'Enclosures per output / total: LA2Xi SE 1/4, PBTL 1/1 · LA12X 1/4', splByAmp: '[KS28_100]: LA2Xi SE 136 dB, PBTL 143 dB; LA12X 143 dB', cabsPerChannel: 1, frameModel: 'KS28-BUMP (flies up to 16 KS28, per kit list)', caseType: 'KS28-PLA dolly; KS28-COV cover (kit list)',
-    verification: 'partial', docRev: AMPREF + '; SUBS Kit List 05/2024', notes: 'Max SPL, impedance, drive capacity and frame are verified. Dimensions, weight and LF limit are unverified reference values — the KS28 spec sheet was not among the uploads.' });
+  SUB('KS28', { w: 1.340, h: 0.550, d: 0.702, weight: 79, freqLow: 25, maxSpl: 143, splMethod: PEAK_SUB + ' [KS28_100]', impedance: 4, impedanceText: '4 Ω (cannot be paralleled)', connectors: 'IN: 4-point speakON', ampModels: 'LA12X', driveCapacity: 'Enclosures per output / total: LA2Xi SE 1/4, PBTL 1/1 · LA12X 1/4', splByAmp: '[KS28_100]: LA2Xi SE 136 dB, PBTL 143 dB; LA12X 143 dB', cabsPerChannel: 1, frameModel: 'KS28-BUMP (flies up to 16 KS28, per kit list)', caseType: 'KS28-PLA dolly; KS28-COV cover (kit list)',
+    docRev: 'KS28_SPS_EN_3.0/05-21; ' + AMPREF + '; SUBS Kit List 05/2024', notes: 'From the KS28 spec sheet. 2 × 18 in, standard or cardioid. Front 1340 × 550 mm, side depth 702 mm (top view 1351 × 719 mm including handles and runners). Flush 2-point rigging.' });
   ['SB28'].forEach(m => L.push(rec(LA, m, 'Subwoofer', 'subwoofer', { power: 'passive' })));
   const X = (model, o) => L.push(rec(LA, model, 'X series', 'point-source', Object.assign({ power: 'passive', verification: 'partial', docRev: AMPREF, notes: 'Max SPL and drive capacity from the Amplification Reference. Physical and coverage data need the spec sheet.' }, o)));
   X('5XT', { maxSpl: 121, splMethod: PEAK + ' [5XT]', impedance: 16, impedanceText: '16 Ω', driveCapacity: 'Enclosures per output / total: LA1.16i SE 3/48, BTL 2/14 · LA2Xi SE 4/16 · LA4X 4/16 · LA7.16(i) 3/48 · LA12X 6/24', splByAmp: '[5XT]: LA1.16i SE 112, BTL 120; LA2Xi SE 121; LA4X / LA7.16(i) / LA12X 121 dB' });
@@ -229,6 +230,9 @@ function defaultLibrary() {
   L.push(rec(LA, 'P1', 'Processor', 'processor'));
   // JBL
   ['VRX928LA', 'VRX932LA', 'VRX932LA-1'].forEach(m => L.push(rec(J, m, 'VRX', 'line-array', { arrayType: 'constant' })));
+  L.push(rec(J, 'VRX932LAP', 'VRX', 'line-array', { arrayType: 'constant', power: 'self-powered', status: 'unknown', w: 0.597, h: 0.349, d: 0.444, weight: 24, hCov: 100, vCov: 15, maxSpl: 136, splMethod: 'Maximum peak output at 1 m, IEC shaped noise, free field', freqLow: 57, freqHigh: 20000, maxPerArray: 5,
+    frameModel: 'VRX-AF array frame (up to 5 VRX932LAP at 7:1 design factor; fewer when VRX918SP are flown with them)', impedanceText: 'Internal: LF 2 × 2 Ω, HF 4 Ω', connectors: 'XLR input with loop through', voltage: '120 V / 240 V user selectable (90–132 V or 216–264 V AC, 50/60 Hz)', powerConnector: 'Neutrik powerCON NAC3MPA in, NAC3MPB loop', currentText: '6 A per system at 120 V; 3 A per system at 240 V (spec sheet AC current requirements)', ampPower: 'JBL DrivePack DPC-2: 1750 W peak, 875 W continuous (LF 750 W, HF 125 W continuous)',
+    verification: 'verified', docRev: 'JBL VRX932LAP spec sheet (© 2007)', notes: 'Self-powered 12 in two-way constant-curvature line array, 100° × 15° per box; up to five per array for up to 75° vertical. Array Configuration Selector for amplitude shading. Frequency response ±3 dB: 75 Hz–20 kHz. Constant-curvature arrays are not yet modeled by the main array designer.' }));
   L.push(rec(J, 'VTX A12', 'VTX A', 'line-array', { arrayType: 'variable', power: 'passive', hCov: 90, verification: ref, notes: 'Only horizontal coverage entered (unverified reference). All other data missing.' }));
   ['VTX A6', 'VTX A8', 'VTX V20', 'VTX V25', 'VTX V25-II'].forEach(m => L.push(rec(J, m, m.startsWith('VTX A') ? 'VTX A' : 'VTX V', 'line-array', { arrayType: 'variable', power: 'passive' })));
   ['VRX918S', 'VTX B15', 'VTX B18', 'VTX B28', 'VTX G28', 'VTX S28'].forEach(m => L.push(rec(J, m, 'Subwoofer', 'subwoofer')));
@@ -238,6 +242,11 @@ function defaultLibrary() {
   L.push(rec(M, 'LEOPARD', 'LEO family', 'line-array', { arrayType: 'variable', power: 'self-powered', hCov: 110, verification: ref, notes: 'Only horizontal coverage entered (unverified reference). All other data missing.' }));
   ['MINA', 'LINA', 'LYON', 'LEO', 'PANTHER', 'MICA', "M'elodie", 'MILO'].forEach(m => L.push(rec(M, m, 'Line array', 'line-array', { arrayType: 'variable', power: 'self-powered', status: ['MICA', "M'elodie", 'MILO', 'MINA'].includes(m) ? 'legacy' : 'unknown' })));
   ['750-LFC', '900-LFC', '1100-LFC', '2100-LFC', '700-HP'].forEach(m => L.push(rec(M, m, 'Subwoofer', 'subwoofer', { power: 'self-powered' })));
+  L.push(rec(M, '600-HP', 'Subwoofer', 'subwoofer', { power: 'self-powered', status: 'legacy', docUrl: 'https://docs.meyersound.com/products/discontinued/600-hp_resources.zip', notes: 'Discontinued. Meyer lists it on its legacy page with no separate datasheet, only the resources ZIP (link above). Values from dealer and rental-house pages are not entered. Upload the datasheet from the ZIP to fill this record.' }));
+  L.push(rec(M, 'UPJ-1P', 'UP series (VariO)', 'point-source', { power: 'self-powered', status: 'current', w: 0.283, h: 0.571, d: 0.311, weight: 20.87, hCov: 80, vCov: 50, hCovOptions: [80, 50], maxSpl: 125, splMethod: 'Linear peak SPL, M-noise (18 dB crest factor), free field at 4 m referred to 1 m. Pink noise: 122.5 dB; B-noise: 125 dB', freqLow: 55, freqHigh: 20000,
+    impedanceText: 'Internal: LF 4 Ω, HF 16 Ω', connectors: 'XLR 3-pin female input with male loop (optional 5-pin XLR with RMS)', voltage: 'Automatic 90–264 V AC; safety rated 100–240 V AC, 50–60 Hz', powerConnector: 'powerCON 20 input with loop output', currentMax: 3.2,
+    currentText: 'At 115 V: idle 0.41 A, max long-term continuous 3.2 A, burst (<1 s) 5 A, peak 17 A pk, inrush 15 A pk. At 230 V: 0.33 / 1.6 / 2.5 A, 8.5 A pk, inrush 13 A pk. At 100 V: 0.42 / 3.7 / 5.8 A, 20 A pk, inrush 15 A pk', ampPower: '550 W peak total, 2-channel class AB/bridged MOSFET', frameModel: 'MAAM-UPJ array adapter; MYA-UPJ yoke; MUB-UPJ U-bracket; MSA-STAND 35 mm cup',
+    verification: 'verified', docRev: 'Meyer UPJ-1P datasheet 04.134.097.01 C4 (© 2020)', notes: 'VariO rotatable horn: 80° × 50° in either plane. Frequency response 66 Hz–18 kHz ±4 dB. Max current = max long-term continuous at 115 V. Meyer rates SPL with M-noise; L-Acoustics uses pink noise, crest factor 4 — the figures are not directly comparable.' }));
   ['UPJunior', 'UPA-1P', 'ULTRA-X20', 'ULTRA-X40', 'ULTRA-X80'].forEach(m => L.push(rec(M, m, 'Point source', 'point-source', { power: 'self-powered' })));
   ['GALAXY 408', 'GALAXY 816', 'GALAXY 816-AES3'].forEach(m => L.push(rec(M, m, 'Processor', 'processor')));
   L.forEach(r => r.libVersion = LIB_VERSION);
@@ -614,7 +623,7 @@ function demoProject() {
 }
 
 /* ---------- CSV ---------- */
-const CSV_COLS = ['id', 'manufacturer', 'model', 'family', 'category', 'status', 'power', 'arrayType', ...FIELDS, 'splayAngles', 'hCovOptions', 'splMethod', 'frameModel', 'voltage', 'powerConnector', 'caseType', 'impedanceText', 'connectors', 'ampModels', 'driveCapacity', 'splByAmp', 'ampPower', 'docUrl', 'docRev', 'verification', 'libVersion', 'notes'];
+const CSV_COLS = ['id', 'manufacturer', 'model', 'family', 'category', 'status', 'power', 'arrayType', ...FIELDS, 'splayAngles', 'hCovOptions', 'splMethod', 'frameModel', 'voltage', 'powerConnector', 'caseType', 'impedanceText', 'currentText', 'connectors', 'ampModels', 'driveCapacity', 'splByAmp', 'ampPower', 'docUrl', 'docRev', 'verification', 'libVersion', 'notes'];
 function libToCSV(lib) {
   const q = v => { if (v === null || v === undefined) return ''; const s = Array.isArray(v) ? v.join(';') : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   return [CSV_COLS.join(','), ...lib.map(r => CSV_COLS.map(c => q(r[c])).join(','))].join('\n');
@@ -696,6 +705,8 @@ function tests() {
   const old = defaultLibrary().map(r => ({ ...r, libVersion: 1 })); old.find(r => r.id === 'l-acoustics-k3').verification = 'user'; old.find(r => r.id === 'l-acoustics-k3').weight = 99;
   const up = old.filter(r => !/a10-|a15-/.test(r.id)); up.push(rec('L-Acoustics', 'A10', 'A series', 'line-array'));
   ok('Library upgrade replaces untouched records, keeps user edits, swaps A10 for Focus/Wide', upgradeLibrary(up) && up.find(r => r.id === 'l-acoustics-k3').weight === 99 && up.find(r => r.id === 'l-acoustics-k2').libVersion === LIB_VERSION && !up.some(r => r.id === 'l-acoustics-a10') && up.some(r => r.id === 'l-acoustics-a10-focus'));
+  const lib3 = defaultLibrary(), ks = lib3.find(r => r.id === 'l-acoustics-ks28'), upj = lib3.find(r => r.id === 'meyer-sound-upj-1p'), vrx = lib3.find(r => r.id === 'jbl-professional-vrx932lap'), hp = lib3.find(r => r.id === 'meyer-sound-600-hp');
+  ok('KS28 from KS28_SPS_EN_3.0, UPJ-1P from 04.134.097.01 C4, VRX932LAP from JBL sheet; 600-HP left empty', ks.verification === 'verified' && ks.d === 0.702 && ks.freqLow === 25 && upj.weight === 20.87 && upj.currentMax === 3.2 && vrx.maxPerArray === 5 && vrx.weight === 24 && hp.verification === 'missing' && FIELDS.every(f => hp[f] === null));
   ok('No data values on missing-data records', defaultLibrary().filter(r => r.verification === 'missing').every(r => FIELDS.every(f => r[f] === null)));
   return T;
 }
@@ -710,7 +721,7 @@ if (typeof module !== 'undefined') module.exports = TD;
 const { units: Un, isNum, FT } = TD;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const APP_VERSION = '1.02';
+const APP_VERSION = '1.03';
 let installEvt = null, swUpdate = null;
 const KEY = 'tdad.projects.v1', CUR = 'tdad.current.v1', DELK = 'tdad.deleted.v1';
 
@@ -976,7 +987,7 @@ VIEWS.library = () => {
   const list = L.map((c, i) => ({ c, i })).filter(({ c }) => (!f.m || c.manufacturer === f.m) && (!f.c || c.category === f.c));
   const mfrs = [...new Set(L.map(c => c.manufacturer))], cats = [...new Set(L.map(c => c.category))];
   return `<h2>Speaker Library</h2><p class="sub">Editable equipment database. Entries are starting records requiring verification against current manufacturer documentation. Missing values are never substituted.</p>
-  <div class="note">${(() => { const n = k => P.library.filter(c => c.verification === k).length; return `${n('verified')} records are Manufacturer Verified from L-Acoustics spec sheets and the Amplification Reference, ${n('partial')} are Partly Verified (verified fields are listed in each record's notes) and ${n('reference')} still carry Unverified Reference values.`; })()} Open a record to see its source document and revision. Missing values are never filled in.</div>
+  <div class="note">${(() => { const n = k => P.library.filter(c => c.verification === k).length; return `${n('verified')} records are Manufacturer Verified from manufacturer spec sheets and the L-Acoustics Amplification Reference, ${n('partial')} are Partly Verified (verified fields are listed in each record's notes) and ${n('reference')} still carry Unverified Reference values.`; })()} Open a record to see its source document and revision. Missing values are never filled in.</div>
   <div class="actions"><select id="lfm" style="width:auto"><option value="">All manufacturers</option>${mfrs.map(m => `<option${f.m === m ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>
   <select id="lfc" style="width:auto"><option value="">All categories</option>${cats.map(m => `<option${f.c === m ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>
   <button data-a="addcab">Add record</button><button data-a="libexport">Export JSON / CSV</button><button data-a="libimport">Import JSON / CSV</button><button data-a="resetlib">Restore default library</button></div>
@@ -996,7 +1007,7 @@ PROPS.library = () => {
   ${sec('Physical', F('Width', p + '.w', 'len') + F('Height (front)', p + '.h', 'len') + F('Height (rear)', p + '.hRear', 'len') + F('Depth', p + '.d', 'len') + F('Weight', p + '.weight', 'wt'))}
   ${sec('Acoustic', F('Horizontal coverage', p + '.hCov', 'num', { u: '°' }) + F('H coverage options', p + '.hCovOptions', 'list') + F('Vertical coverage', p + '.vCov', 'num', { u: '°' }) + F('Max SPL @1 m', p + '.maxSpl', 'num', { u: 'dB' }) + F('SPL method', p + '.splMethod', 'txt') + F('Low-frequency limit', p + '.freqLow', 'num', { u: 'Hz' }))}
   ${sec('Array', F('Array type', p + '.arrayType', 'sel', { opts: [['', '—'], ['variable', 'Variable splay'], ['constant', 'Constant curvature']] }) + F('Min splay', p + '.splayMin', 'num', { u: '°' }) + F('Max splay', p + '.splayMax', 'num', { u: '°' }) + F('Splay angle list', p + '.splayAngles', 'list') + F('Max cabinets / array', p + '.maxPerArray', 'num') + F('Fly frame model', p + '.frameModel', 'txt') + F('Fly frame weight', p + '.frameWeight', 'wt'))}
-  ${sec('Electrical', F('Power', p + '.power', 'sel', { opts: [['', '—'], ['passive', 'Passive'], ['self-powered', 'Self-powered']] }) + F('Nominal impedance', p + '.impedance', 'num', { u: 'Ω' }) + F('Impedance (detail)', p + '.impedanceText', 'txt') + F('Connectors', p + '.connectors', 'txt') + F('Amplified by', p + '.ampModels', 'txt') + F('Cabinets / channel', p + '.cabsPerChannel', 'num') + F('Typical current', p + '.currentTypical', 'num', { u: 'A' }) + F('Max current', p + '.currentMax', 'num', { u: 'A' }) + F('Power connector', p + '.powerConnector', 'txt'))}
+  ${sec('Electrical', F('Power', p + '.power', 'sel', { opts: [['', '—'], ['passive', 'Passive'], ['self-powered', 'Self-powered']] }) + F('Nominal impedance', p + '.impedance', 'num', { u: 'Ω' }) + F('Impedance (detail)', p + '.impedanceText', 'txt') + F('Connectors', p + '.connectors', 'txt') + F('Amplified by', p + '.ampModels', 'txt') + F('Cabinets / channel', p + '.cabsPerChannel', 'num') + F('Typical current', p + '.currentTypical', 'num', { u: 'A' }) + F('Max current', p + '.currentMax', 'num', { u: 'A' }) + F('Operating voltage', p + '.voltage', 'txt') + F('Power connector', p + '.powerConnector', 'txt'))}${F('Current draw (detail)', p + '.currentText', 'area')}
   ${sec('Transport', F('Case type', p + '.caseType', 'txt') + F('Cabinets / case', p + '.cabsPerCase', 'num') + F('Case width', p + '.caseW', 'len') + F('Case height', p + '.caseH', 'len') + F('Case depth', p + '.caseD', 'len') + F('Empty case weight', p + '.caseEmptyWt', 'wt'))}
   <h3 style="margin-top:14px">Amplification</h3>${F('Drive capacity', p + '.driveCapacity', 'area')}${F('Max SPL by controller', p + '.splByAmp', 'area')}${F('Controller output power', p + '.ampPower', 'area')}
   <div style="margin-top:10px">${F('Notes', p + '.notes', 'area')}</div>`;

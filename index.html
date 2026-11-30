@@ -172,12 +172,14 @@ function rec(m, model, family, cat, o) {
   return Object.assign(r, o || {});
 }
 /* Library revision. Raising it updates untouched (non user-edited) records in saved projects. */
-const LIB_VERSION = 3;
+const LIB_VERSION = 4;
 /* Sources (L-Acoustics, uploaded by the owner 2026-11-29):
    K2_SPS_EN_3.1/07-24 · K3_SP_EN_1.0/10-20 · KIVA II_SPS_EN_4.0/05-20 · A10_SPS_EN_1.2/05-20 (A10 Focus, A10 Wide, KS21_SPS_EN_1.2/12-20)
    A15_SP_EN_1.2 and A15_SPS_EN_1.2 (A15 Focus, A15 Wide) · SB18_SPS_EN_7.0/03-21 · SB15m_SP_EN_4.0
    Amplification Reference technical bulletin v16.0 (drive capacity, max SPL per controller, controller output power)
    KARA II and SUBS Configuration and Kit Lists 05/2024 (frame and controller pairings only).
+   Added in library v4: Meyer LEOPARD / LEOPARD-M80 datasheet 04.243.004.02 E2 (© 2021); M'elodie values from datasheet 04.152.004.01 A
+   (© 2006) read through a web summary of a dealer-hosted copy — entered as Unverified Reference.
    Added in library v3: KS28_SPS_EN_3.0/05-21 · JBL VRX932LAP spec sheet (© 2007) · Meyer UPJ-1P datasheet 04.134.097.01 C4 (© 2020).
    Dimensions in metres: h = front height, hRear = rear height (wedge-shaped enclosures), w = widest width, d = depth. */
 const AMPREF = 'Amplification Reference TB v16.0';
@@ -239,8 +241,17 @@ function defaultLibrary() {
   ['AC Series (model TBD)', 'SRX Series (model TBD)', 'VRX point-source (model TBD)'].forEach(m => L.push(rec(J, m, 'Fill', 'point-source')));
   ['Crown I-Tech (model TBD)'].forEach(m => L.push(rec(J, m, 'Amplifier', 'amplifier')));
   // Meyer Sound (self-powered)
-  L.push(rec(M, 'LEOPARD', 'LEO family', 'line-array', { arrayType: 'variable', power: 'self-powered', hCov: 110, verification: ref, notes: 'Only horizontal coverage entered (unverified reference). All other data missing.' }));
-  ['MINA', 'LINA', 'LYON', 'LEO', 'PANTHER', 'MICA', "M'elodie", 'MILO'].forEach(m => L.push(rec(M, m, 'Line array', 'line-array', { arrayType: 'variable', power: 'self-powered', status: ['MICA', "M'elodie", 'MILO', 'MINA'].includes(m) ? 'legacy' : 'unknown' })));
+  const LEO = (model, o) => L.push(rec(M, model, 'LEO family', 'line-array', Object.assign({ arrayType: 'variable', power: 'self-powered', status: 'current', w: 0.684, h: 0.282, d: 0.550, weight: 34.0, maxSpl: 142, freqLow: 55, freqHigh: 18000, splayMin: 0.5, splayMax: 15, maxPerArray: 23,
+    frameModel: 'MG-LEOPARD/900 grid: up to 23 LEOPARD at 5:1 safety factor and BGV C1, with some angle restrictions (verify in MAPP). MTF-LYON/LEOPARD transition frame: up to 10 below LYON. PBF-LEOPARD pull-back frame', caseType: 'MCF-LEOPARD caster frame (4 rigged cabinets)',
+    impedanceText: 'Internal: LF 2 × 9 in, 2 Ω; HF 3 in, 4 Ω', connectors: 'XLR 5-pin female input with male loop (XLR 3-pin option, no RMS)', voltage: 'Automatic 90–265 V AC; safety rated 100–240 V AC, 50–60 Hz', powerConnector: 'powerCON 20 input with loop output', currentMax: 3.0,
+    currentText: 'At 115 V: idle 0.46 A, max long-term continuous 3.0 A, burst (<1 s) 4.4 A, peak 12.6 A pk. At 230 V: 0.35 / 1.5 / 2.3 A, 6.3 A pk. At 100 V: 0.49 / 3.4 / 5.5 A, 14.5 A pk. Inrush < 20 A pk', ampPower: '3900 W peak total, 3-channel open-loop class D, convection cooled',
+    verification: 'verified', docRev: 'Meyer LEOPARD datasheet 04.243.004.02 E2 (© 2021)' }, o)));
+  LEO('LEOPARD', { hCov: 110, splMethod: 'Maximum SPL: peak, free field at 4 m referred to 1 m, using noise. Linear peak: 133.5 dB M-noise (18 dB crest), 130 dB pink, 134.5 dB B-noise', notes: 'Splays 0.5°–15° set with captive GuideALinks; the datasheet gives no list of individual angles, so the app rounds to 0.25° and flags it. Center of gravity on the side drawing: 142 mm and 256 mm (marked with the crosshair). Max per array = grid limit at 5:1 with angle restrictions; confirm every flown array in MAPP. Pairs with 900-LFC and 1100-LFC.' });
+  LEO('LEOPARD-M80', { hCov: 80, splMethod: 'Maximum SPL: peak, free field at 4 m referred to 1 m, using noise. Linear peak: 135 dB M-noise (19 dB crest), 132 dB pink, 136.5 dB B-noise', notes: 'Narrow 80° version of LEOPARD with the same vertical coverage, for the top of arrays or outfills. Same cabinet, rigging and power data as LEOPARD (shared datasheet).' });
+  L.push(rec(M, "M'elodie", 'Line array', 'line-array', { arrayType: 'variable', power: 'self-powered', status: 'legacy', w: 0.725, h: 0.233, d: 0.324, weight: 28.12, hCov: 100, maxSpl: 131, splMethod: 'Maximum peak SPL measured with music, referred to 1 m', freqLow: 70, freqHigh: 18000, splayMin: 0, splayMax: 11, maxPerArray: 18,
+    frameModel: 'MG-MELODIE grid: up to 18 at 7:1 safety ratio, up to 25 at 5:1', connectors: 'XLR input with loop, or VEAM all-in-one (AC, audio, network)', powerConnector: 'powerCON with loop output, or VEAM', currentMax: 2.3, currentText: 'At 115 V: idle 0.68 A, max long-term continuous 2.3 A, burst 4 A, peak 13 A, inrush 10 A. At 230 V: 0.36 / 1.2 / 2 A, 6.5 A peak, inrush 18 A. At 100 V: 0.76 / 2.6 / 4.5 A, 15 A peak, inrush 10 A', ampPower: '3-channel class AB/H: 1275 W burst total (2 × 500 W into 4 Ω, 1 × 275 W into 8 Ω), 2550 W peak',
+    verification: 'reference', docRev: "M'elodie datasheet 04.152.004.01 A (© 2006) — read through a web summary of a dealer-hosted copy, not checked by eye", notes: 'Unverified: these values came from an automated reading of the datasheet, not from a file checked page by page. Upload the PDF to verify. Splay range 0°–11° in 12 selectable angles (individual angles not listed). Max per array uses the 7:1 grid limit.' }));
+  ['MINA', 'LINA', 'LYON', 'LEO', 'PANTHER', 'MICA', 'MILO'].forEach(m => L.push(rec(M, m, 'Line array', 'line-array', { arrayType: 'variable', power: 'self-powered', status: ['MICA', "M'elodie", 'MILO', 'MINA'].includes(m) ? 'legacy' : 'unknown' })));
   ['750-LFC', '900-LFC', '1100-LFC', '2100-LFC', '700-HP'].forEach(m => L.push(rec(M, m, 'Subwoofer', 'subwoofer', { power: 'self-powered' })));
   L.push(rec(M, '600-HP', 'Subwoofer', 'subwoofer', { power: 'self-powered', status: 'legacy', docUrl: 'https://docs.meyersound.com/products/discontinued/600-hp_resources.zip', notes: 'Discontinued. Meyer lists it on its legacy page with no separate datasheet, only the resources ZIP (link above). Values from dealer and rental-house pages are not entered. Upload the datasheet from the ZIP to fill this record.' }));
   L.push(rec(M, 'UPJ-1P', 'UP series (VariO)', 'point-source', { power: 'self-powered', status: 'current', w: 0.283, h: 0.571, d: 0.311, weight: 20.87, hCov: 80, vCov: 50, hCovOptions: [80, 50], maxSpl: 125, splMethod: 'Linear peak SPL, M-noise (18 dB crest factor), free field at 4 m referred to 1 m. Pink noise: 122.5 dB; B-noise: 125 dB', freqLow: 55, freqHigh: 20000,
@@ -707,6 +718,8 @@ function tests() {
   ok('Library upgrade replaces untouched records, keeps user edits, swaps A10 for Focus/Wide', upgradeLibrary(up) && up.find(r => r.id === 'l-acoustics-k3').weight === 99 && up.find(r => r.id === 'l-acoustics-k2').libVersion === LIB_VERSION && !up.some(r => r.id === 'l-acoustics-a10') && up.some(r => r.id === 'l-acoustics-a10-focus'));
   const lib3 = defaultLibrary(), ks = lib3.find(r => r.id === 'l-acoustics-ks28'), upj = lib3.find(r => r.id === 'meyer-sound-upj-1p'), vrx = lib3.find(r => r.id === 'jbl-professional-vrx932lap'), hp = lib3.find(r => r.id === 'meyer-sound-600-hp');
   ok('KS28 from KS28_SPS_EN_3.0, UPJ-1P from 04.134.097.01 C4, VRX932LAP from JBL sheet; 600-HP left empty', ks.verification === 'verified' && ks.d === 0.702 && ks.freqLow === 25 && upj.weight === 20.87 && upj.currentMax === 3.2 && vrx.maxPerArray === 5 && vrx.weight === 24 && hp.verification === 'missing' && FIELDS.every(f => hp[f] === null));
+  const lo = lib3.find(r => r.id === 'meyer-sound-leopard'), lo80 = lib3.find(r => r.id === 'meyer-sound-leopard-m80'), me = lib3.find(r => r.id === 'meyer-sound-m-elodie');
+  ok('LEOPARD from 04.243.004.02 E2 (verified), M80 variant, M\'elodie unverified', lo.verification === 'verified' && lo.h === 0.282 && lo.weight === 34 && lo.splayMax === 15 && lo.maxPerArray === 23 && !isNum(lo.hRear) && lo80.hCov === 80 && me.verification === 'reference' && me.h === 0.233);
   ok('No data values on missing-data records', defaultLibrary().filter(r => r.verification === 'missing').every(r => FIELDS.every(f => r[f] === null)));
   return T;
 }
@@ -721,7 +734,7 @@ if (typeof module !== 'undefined') module.exports = TD;
 const { units: Un, isNum, FT } = TD;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const APP_VERSION = '1.03';
+const APP_VERSION = '1.04';
 let installEvt = null, swUpdate = null;
 const KEY = 'tdad.projects.v1', CUR = 'tdad.current.v1', DELK = 'tdad.deleted.v1';
 

@@ -28,13 +28,14 @@ Offline mode needs HTTPS, which GitHub Pages provides. Opening `index.html` stra
 
 Open it once while online. After that it runs with no connection. The top bar shows **Offline** when there's no network.
 
-## Speaker library data (v1.02–v1.03)
+## Speaker library data (v1.02–v1.04)
 
 L-Acoustics records now come from official documents the owner supplied. Each record shows its source document and revision.
 
 - **Manufacturer Verified** (from spec sheets): K2 (K2_SPS_EN_3.1), K3 (K3_SP_EN_1.0), KIVA II (KIVA II_SPS_EN_4.0), A10 Focus and A10 Wide (A10_SPS_EN_1.2), A15 Focus and A15 Wide (A15_SP_EN_1.2), KS21 (KS21_SPS_EN_1.2), SB18 (SB18_SPS_EN_7.0), SB15m (SB15m_SP_EN_4.0).
 - Added in v1.03: **KS28** (KS28_SPS_EN_3.0), **JBL VRX932LAP** (self-powered, JBL spec sheet), **Meyer UPJ-1P** (datasheet 04.134.097.01 C4, including AC current draw).
 - **Partly Verified**: K1 and KARA II (max SPL, drive capacity and frames verified; other values still need their spec sheets), X series fills and the LA amplified controllers (Amplification Reference v16.0).
+- Added in v1.04: **Meyer LEOPARD** and **LEOPARD-M80** (datasheet 04.243.004.02 E2), now usable in the Main Array Designer. **Meyer M'elodie** is entered as Unverified Reference (values read from Meyer's datasheet 04.152.004.01 A through a web summary; upload the PDF to verify).
 - **Meyer 600-HP** is listed as discontinued with no values yet. Meyer only offers its documents as a ZIP on the legacy page; upload the datasheet to fill it in.
 - Maximum SPL is measured differently by each manufacturer (L-Acoustics: pink noise, crest factor 4; Meyer: M-noise; JBL: IEC shaped noise). Each record shows its method; compare across brands with care.
 - Amplification data from the **Amplification Reference technical bulletin v16.0**: how many cabinets each controller output drives, maximum SPL per controller, and controller output power. Used by the Amplification module when it is built.

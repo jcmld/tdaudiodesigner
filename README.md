@@ -53,16 +53,18 @@ All your projects live in **one sync file, `TD-Audio-Sync.json`**, kept in a clo
 - First device: click **Create sync file** and save it in your cloud folder.
 - Other laptops: click **Choose sync file** and pick that same file.
 - After that, changes save to the file automatically. When you open the app, click **Sync now** once (the browser asks permission each time it opens).
+- If the file is linked but not connected, a gold **Reconnect sync file** button appears in the top bar. Until you click it, changes are NOT going to the sync file.
 - **Unlink** stops syncing on that computer; projects stay on it.
 
 **Phone or tablet**
+- The top bar has a **Sync file** button that takes you straight to the sync card.
 - When you start: tap **Open sync file** and pick `TD-Audio-Sync.json` from your cloud folder. Its projects are merged in.
 - When you finish: tap **Save sync file**. On a phone the share sheet opens: choose **Save to Files**, pick the same cloud folder and choose **Replace**. On other devices the file downloads; move it into the cloud folder, replacing the old one.
 
 **How merging works**
 - Project by project: when two devices changed the same project, the newer change wins.
 - Deleted projects are remembered, so they are deleted on every device.
-- A project's date only changes when you really change something (opening or switching projects doesn't count).
+- A project's date only changes when you really change something. Opening, viewing or switching projects doesn't count, and neither does the app filling in new settings or library data when it loads an older project (it compares the content itself, ignoring order and blank values).
 - The untouched sample project is never copied to other devices.
 - The Audio sync file is separate from the LED sync file; each app only opens its own.
 

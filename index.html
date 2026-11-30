@@ -733,7 +733,7 @@ if (typeof module !== 'undefined') module.exports = TD;
 const { units: Un, isNum, FT } = TD;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const APP_VERSION = '1.05';
+const APP_VERSION = '1.06';
 let installEvt = null, swUpdate = null;
 const KEY = 'tdad.projects.v1', CUR = 'tdad.current.v1', DELK = 'tdad.deleted.v1';
 
@@ -745,28 +745,41 @@ function loadCurrent() {
   try { const id = localStorage.getItem(CUR), all = readAll(); if (id && all[id]) return migrate(all[id]); } catch (e) { storageOK = false; }
   return null;
 }
+/* Same content? Compare ignoring key order, dates, the 'untouched sample' marker and blank values
+   (null, undefined, false, NaN) — same rule as TD LED Wall Designer's PRJ.canon. Opening or viewing a project,
+   or the app filling in new default settings while it loads, must never make a project look newer. */
+const SKIP = new Set(['sel', 'saved', 'updated', 'pristine']);
+function canon(o) {
+  const c = v => Array.isArray(v) ? v.map(c) : v && typeof v === 'object'
+    ? Object.keys(v).sort().filter(k => !SKIP.has(k) && v[k] !== undefined && v[k] !== null && v[k] !== false && v[k] === v[k]).reduce((r, k) => (r[k] = c(v[k]), r), {})
+    : v;
+  return JSON.stringify(c(o));
+}
 function migrate(p) {
+  const before = canon(p);
   const d = TD.demoProject();
   for (const k of ['meta', 'settings', 'room', 'audience', 'env', 'profile', 'design']) p[k] = Object.assign({}, d[k], p[k] || {});
   p.settings.spares = Object.assign({}, d.settings.spares, p.settings.spares || {});
   p.design.overrides = p.design.overrides || {};
   p.materials = p.materials || d.materials; p.library = p.library || d.library;
   // Spec-sheet library updates: untouched records refresh; the owner's edits are kept.
-  // Saved back without changing the project's date, so sync never treats it as a newer edit.
-  if (TD.upgradeLibrary(p.library)) { try { const all = readAll(); if (all[p.id]) { all[p.id] = p; writeAll(all); } } catch (e) { } }
+  TD.upgradeLibrary(p.library);
+  // Anything the app filled in while loading is saved back WITHOUT changing the project's date,
+  // so sync never treats a project that was only opened as a newer edit.
+  if (canon(p) !== before) { try { const all = readAll(); if (all[p.id]) { all[p.id] = p; writeAll(all); } } catch (e) { } }
   return p;
 }
 function readDel() { try { return JSON.parse(localStorage.getItem(DELK) || '{}') || {}; } catch (e) { return {}; } }
 function writeDel(o) { try { localStorage.setItem(DELK, JSON.stringify(o)); } catch (e) { } }
 /* Last real change, in milliseconds. Older saves only have the 'saved' date text. */
 const upd = p => (p && (p.updated || Date.parse(p.saved || '') || 0)) || 0;
-/* Project content without its dates, to tell a real change from a re-save. */
-const body = p => { const c = Object.assign({}, p); delete c.saved; delete c.updated; delete c.pristine; return JSON.stringify(c); };
 let saveT = null;
 function saveNow() {
   clearTimeout(saveT);
   const all = readAll(), old = all[P.id];
-  if (old && body(old) === body(P)) { try { localStorage.setItem(CUR, P.id); } catch (e) { } return false; }
+  if (old && canon(old) === canon(P)) {             // nothing really changed: keep the date, just store the current copy
+    P.updated = old.updated; P.saved = old.saved; all[P.id] = P; writeAll(all); try { localStorage.setItem(CUR, P.id); } catch (e) { } return false;
+  }
   if (old) P.pristine = false;                      // an untouched sample stops being a placeholder once edited
   P.updated = Date.now(); P.saved = new Date(P.updated).toISOString();
   all[P.id] = P; writeAll(all); try { localStorage.setItem(CUR, P.id); } catch (e) { }
@@ -858,7 +871,7 @@ function paintTop() {
   <div class="seg" role="group" aria-label="Units"><button class="${U() === 'imperial' ? 'on' : ''}" data-a="units" data-v="imperial">ft / lb</button><button class="${U() === 'metric' ? 'on' : ''}" data-a="units" data-v="metric">m / kg</button></div>
   <div class="seg" role="group" aria-label="Theme"><button class="${P.settings.theme !== 'light' ? 'on' : ''}" data-a="theme" data-v="dark">Dark</button><button class="${P.settings.theme === 'light' ? 'on' : ''}" data-a="theme" data-v="light">Light</button></div>
   ${!navigator.onLine ? '<span class="tag t-val">Offline</span>' : ''}${installEvt ? '<button class="sm pri" data-a="install">Install app</button>' : ''}${swUpdate ? '<button class="sm pri" data-a="reload">Update ready — reload</button>' : ''}
-  <button class="sm" data-a="saveas">Save copy</button><button class="sm" data-a="export">Export</button><button class="sm" data-a="import">Import</button>`;
+  ${syncTopBtn()}<button class="sm" data-a="saveas">Save copy</button><button class="sm" data-a="export">Export</button><button class="sm" data-a="import">Import</button>`;
 }
 function paintNav() {
   $('nav').innerHTML = NAV.map(([id, n, ph, st], i) => `<a href="#${id}" class="${ui.view === id ? 'on' : ''}" title="${esc(n)}"><span class="k">${i + 1}</span><span>${esc(n)}</span><i>${st === 'live' ? '' : st === 'part' ? 'partial' : 'Ph ' + ph}</i></a>`).join('');
@@ -1386,6 +1399,7 @@ document.addEventListener('click', e => {
     dlsummary: () => download(fname('_Summary.txt'), summaryText(), 'text/plain'),
     install: async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch (e) { } installEvt = null; paintTop(); },
     reload: () => { saveNow(); location.reload(); },
+    tdSync: () => { if (SYNC.canLink) SYNC.now(true); else { if (ui.view !== 'dashboard') location.hash = 'dashboard'; setTimeout(() => { const c = $('#syncCard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80); } },
     syNow: () => SYNC.now(true), syNew: () => SYNC.link(true), syPick: () => SYNC.link(false), syOff: () => SYNC.unlink(),
     syOpen: () => { const f = $('#syFile'); if (f) f.click(); }, sySave: () => SYNC.saveByHand(),
     close: closeModal
@@ -1413,6 +1427,12 @@ let rz; new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(hydrate, 80
    Laptop (Chrome/Edge): the file is linked once and synced automatically.
    Phone/tablet: Open sync file when you start, Save sync file when you finish.
    Same method, wording and file layout as TD LED Wall Designer v2.04. ===== */
+/* Top-bar sync button: laptop linked but not connected -> "Reconnect sync file"; phone/tablet -> "Sync file" (opens the card). */
+function syncTopBtn() {
+  if (!window.SYNC) return '';
+  const need = SYNC.canLink ? (SYNC.handle && !SYNC.ok) : true;
+  return `<button class="sm${SYNC.canLink ? ' pri' : ''}" id="tdSync" data-a="tdSync"${need ? '' : ' hidden'}>${SYNC.canLink ? 'Reconnect sync file' : 'Sync file'}</button>`;
+}
 function syncCard() {
   const L = !!SYNC.handle, h = (on) => !SYNC.canLink || on !== L ? ' hidden' : '';
   return `<div class="panel" id="syncCard"><h3>Sync across devices</h3><p class="sub">Keep one sync file in a cloud folder that all your devices can see (iCloud Drive, OneDrive, Google Drive or Dropbox). It holds every project. When two devices change the same project, the newer change wins.</p>
@@ -1487,7 +1507,7 @@ const SYNC = { handle: null, timer: null, busy: false, ok: false, msg: '', name:
   async now(ask, pre) {
     if (!this.handle || this.busy) return;
     try {
-      if (!(await this.perm(ask))) { this.stat(`Linked to <b>${esc(this.handle.name)}</b>. Click <b>Sync now</b> to reconnect it (the browser asks once each time the app opens).`); this.ui(); return; }
+      if (!(await this.perm(ask))) { this.stat(`Linked to <b>${esc(this.handle.name)}</b>, but <b>not connected</b>: changes are NOT going to the sync file. Click <b>Sync now</b> (or <b>Reconnect sync file</b> at the top) and allow it. The browser asks once each time the app opens.`); this.ui(); return; }
       this.busy = true; const f = await this.handle.getFile(); let r = pre || { added: 0, updated: 0, removed: 0 };
       if (f.size) { const txt = await f.text(); let j = null; try { j = JSON.parse(txt); } catch (e) { }
         if (j && j.kind === this.kind) { const m = this.merge(j); if (!pre || m.added || m.updated || m.removed) r = m; }
@@ -1498,7 +1518,8 @@ const SYNC = { handle: null, timer: null, busy: false, ok: false, msg: '', name:
     finally { this.busy = false; this.ui(); }
   },
   changed() { if (!this.handle || !this.ok) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.now(false), 3000); },
-  ui() { const c = $('#syncCard'); if (!c) return; const L = !!this.handle; c.querySelectorAll('[data-sl]').forEach(b => b.hidden = !this.canLink || (b.dataset.sl === 'on') !== L); },
+  ui() { const t = $('#tdSync'); if (t) { const need = this.canLink ? (this.handle && !this.ok) : true; t.hidden = !need; }
+    const c = $('#syncCard'); if (!c) return; const L = !!this.handle; c.querySelectorAll('[data-sl]').forEach(b => b.hidden = !this.canLink || (b.dataset.sl === 'on') !== L); },
   async start() {
     if (this.canLink) { try { this.handle = await this.idb('readonly', st => st.get('file')) || null; } catch (e) { this.handle = null; } }
     this.ui(); if (this.handle) await this.now(false);

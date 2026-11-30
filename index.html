@@ -45,7 +45,8 @@ main{padding:16px 18px 60px}
 aside{background:var(--pan);border-left:1px solid var(--line);padding:14px;position:sticky;top:52px;height:calc(100vh - 52px);overflow:auto}
 .sub{color:var(--mut);margin:0 0 14px;max-width:80ch}
 .panel{background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 12px;align-items:end}
+.grid .nrow{grid-column-start:1}  /* each new group of related inputs starts a new row */
 .g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
 .f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}
 .f.row{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:13px}
@@ -82,6 +83,8 @@ details.calc summary{cursor:pointer;font-weight:600;font-size:13px}details.calc 
 .bar{height:8px;background:var(--pan2);border-radius:4px;overflow:hidden;min-width:60px}.bar i{display:block;height:100%;background:var(--main)}
 .actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .zone{border:1px solid var(--line);border-radius:7px;padding:10px;margin-bottom:10px;background:var(--pan2)}.zone.sel{border-color:var(--main)}
+.projbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end}
+.pconfirm{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;border:1px solid var(--crit);border-radius:7px;background:color-mix(in srgb,var(--crit) 8%,transparent)}.pconfirm span{flex:1 1 240px}
 .zone header{display:flex;align-items:center;gap:8px;margin-bottom:8px}.zone header b{flex:1}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
 #modal.on{display:flex}#modal .box{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:16px;width:min(760px,100%);max-height:90vh;overflow:auto}
@@ -443,8 +446,8 @@ function vertCovered(A, pt) {
 /* ---------- Main array layout ---------- */
 function arrayLayout(p) {
   const r = p.room, d = p.design, y = isNum(d.arrayY) ? d.arrayY : r.stageD, xs = r.stageW / 2 + (d.mainOffset || 0);
-  const L = [{ id: 'L', name: 'Main L', role: 'main', x: -xs, y }, { id: 'R', name: 'Main R', role: 'main', x: xs, y }];
-  if (d.config === 'LCR') L.splice(1, 0, { id: 'C', name: 'Main C', role: 'main', x: 0, y });
+  const L = [{ id: 'L', name: 'Main Left', role: 'main', x: -xs, y }, { id: 'R', name: 'Main Right', role: 'main', x: xs, y }];
+  if (d.config === 'LCR') L.splice(1, 0, { id: 'C', name: 'Center', role: 'main', x: 0, y });
   if (d.config === 'LR4') L.push({ id: 'OL', name: 'Side L', role: 'side', x: -(xs + (d.outerSpacing || 6)), y }, { id: 'OR', name: 'Side R', role: 'side', x: xs + (d.outerSpacing || 6), y });
   if (d.config === 'LR6') { const s = d.outerSpacing || 6; L.push({ id: 'OL', name: 'Side L', role: 'side', x: -(xs + s), y }, { id: 'OR', name: 'Side R', role: 'side', x: xs + s, y }, { id: 'OL2', name: 'Side L2', role: 'side', x: -(xs + 2 * s), y }, { id: 'OR2', name: 'Side R2', role: 'side', x: xs + 2 * s, y }); }
   if (d.config === 'custom') return (d.customArrays || []).map(a => ({ ...a }));
@@ -487,7 +490,7 @@ function evalSystem(p, cab, layout, pts, need) {
   const trim = r.trimLock === 'bottom' ? r.bottomTrim : r.topTrim;
   const arrays = layout.map(a => {
     const ov = d.overrides[a.id] || {};
-    const A = { ...a, x: isNum(ov.x) ? ov.x : a.x, y: isNum(ov.y) ? ov.y : a.y, cab, hCov };
+    const A = { ...a, name: (typeof ov.name === 'string' && ov.name.trim()) || a.name, defName: a.name, x: isNum(ov.x) ? ov.x : a.x, y: isNum(ov.y) ? ov.y : a.y, cab, hCov };
     A.azAuto = !isNum(ov.az); A.az = A.azAuto ? autoAz(A, pts) : ov.az;
     const wp = pts.filter(pt => inWedge(A, hCov, pt));
     A.nPts = wp.length;
@@ -602,6 +605,46 @@ function compute(p) {
   add('warn', 'Validation', 'Preliminary design. Requires validation in manufacturer prediction software, manufacturer mechanical validation and qualified rigging approval.');
   const status = issues.some(i => i.s === 'crit') ? 'crit' : 'warn';
   return { geo, caps, capacity, rt, c, spacing, pts, mains, chosen: ch, firstRow, lastRow, audW, inv, issues, status };
+}
+
+/* ---------- Complete new items, and repair old saved ones ----------
+   A new item always gets ALL its defaults (type, support, mode...), never just a name. */
+const SYSTEM_NAMES = ['Main Left', 'Main Right', 'Center', 'Front Fill', 'Delay 1', 'Delay 2', 'Out Fill', 'Subs'];
+const OBJ_TYPES = ['led', 'screen', 'scenic', 'column', 'obstruction', 'balcony', 'rig', 'aisle', 'restricted'];
+const CONFIGS = ['LR', 'LCR', 'LR4', 'LR6', 'custom'];
+function blankZone(p, n) {
+  const r = (p && p.room) || {}, S = SEATING.theater;
+  return { id: uid(), name: 'Zone ' + (n || 1), type: 'theater', x: -5, y: (isNum(r.stageD) ? r.stageD : 9.75) + 5, w: 10, d: 10, rowSp: S.row, seatSp: S.seat, aisle: 0, elev: 0, rake: 0, standing: false, balcony: false, excluded: false };
+}
+function blankObject(p) {
+  const r = (p && p.room) || {};
+  return { id: uid(), type: 'scenic', name: 'New object', x: 0, y: (isNum(r.stageD) ? r.stageD : 9.75) + 3, w: 3, dep: 1, zb: 0, zt: 3 };
+}
+/* Fill in anything an older saved project is missing. Returns how many fields were repaired. */
+function repairProject(p) {
+  let n = 0;
+  const fix = (o, k, ok, v) => { if (!ok(o[k])) { o[k] = v; n++; } };
+  const num = v => isNum(v), str = v => typeof v === 'string';
+  (p.audience.zones = Array.isArray(p.audience.zones) ? p.audience.zones : []).forEach((z, i) => {
+    const b = blankZone(p, i + 1);
+    fix(z, 'id', str, b.id); fix(z, 'name', str, b.name); fix(z, 'type', v => !!SEATING[v], 'theater');
+    for (const k of ['x', 'y', 'w', 'd', 'elev', 'rake', 'aisle']) fix(z, k, num, b[k]);
+    const S = SEATING[z.type];
+    if (S.rows) { fix(z, 'rowSp', v => num(v) && v > 0, S.row); fix(z, 'seatSp', v => num(v) && v > 0, S.seat); }
+    for (const k of ['standing', 'balcony', 'excluded']) fix(z, k, v => typeof v === 'boolean', false);
+  });
+  (p.room.objects = Array.isArray(p.room.objects) ? p.room.objects : []).forEach(o => {
+    const b = blankObject(p);
+    fix(o, 'id', str, b.id); fix(o, 'type', v => OBJ_TYPES.includes(v), 'scenic'); fix(o, 'name', str, b.name);
+    for (const k of ['x', 'y', 'w', 'dep', 'zb', 'zt']) fix(o, k, num, b[k]);
+  });
+  fix(p.design, 'config', v => CONFIGS.includes(v), 'LR');
+  fix(p.design, 'mode', v => ['auto', 'mfr', 'cabinet', 'manual'].includes(v), 'auto');
+  fix(p.design, 'level', v => ['quick', 'detailed'].includes(v), 'quick');
+  fix(p.design, 'overrides', v => v && typeof v === 'object' && !Array.isArray(v), {});
+  fix(p.room, 'trimLock', v => v === 'top' || v === 'bottom', 'top');
+  if (!PROFILES[p.profile && p.profile.id]) { p.profile = { id: 'gs', ...PROFILES.gs }; n++; }
+  return n;
 }
 
 /* ---------- Demo project ---------- */
@@ -719,11 +762,18 @@ function tests() {
   ok('KS28 from KS28_SPS_EN_3.0, UPJ-1P from 04.134.097.01 C4, VRX932LAP from JBL sheet; 600-HP left empty', ks.verification === 'verified' && ks.d === 0.702 && ks.freqLow === 25 && upj.weight === 20.87 && upj.currentMax === 3.2 && vrx.maxPerArray === 5 && vrx.weight === 24 && hp.verification === 'missing' && FIELDS.every(f => hp[f] === null));
   const lo = lib3.find(r => r.id === 'meyer-sound-leopard'), lo80 = lib3.find(r => r.id === 'meyer-sound-leopard-m80'), me = lib3.find(r => r.id === 'meyer-sound-m-elodie');
   ok('LEOPARD from 04.243.004.02 E2 (verified), M80 variant, M\'elodie unverified', lo.verification === 'verified' && lo.h === 0.282 && lo.weight === 34 && lo.splayMax === 15 && lo.maxPerArray === 23 && !isNum(lo.hRear) && lo80.hCov === 80 && me.verification === 'reference' && me.h === 0.233);
+  const bz = blankZone(demoProject(), 3);
+  ok('New zone gets all defaults (type, spacing, flags)', bz.type === 'theater' && bz.rowSp > 0 && bz.seatSp > 0 && bz.standing === false && bz.excluded === false && isNum(bz.w));
+  const broken = demoProject(); broken.audience.zones.push({ name: 'Old zone' }); broken.room.objects.push({ name: 'Old object', x: 1 }); broken.design.config = 'xx';
+  const fixed = repairProject(broken), oz = broken.audience.zones[2];
+  ok('Repair fills missing zone, object and design defaults', fixed > 10 && oz.type === 'theater' && isNum(oz.w) && broken.room.objects[5].type === 'scenic' && isNum(broken.room.objects[5].zt) && broken.design.config === 'LR' && repairProject(broken) === 0);
+  const nm = demoProject(); nm.design.overrides.L = { name: 'Front Fill' }; const RN = compute(nm);
+  ok('System name override is used; default names are Main Left / Main Right', RN.chosen.arrays[0].name === 'Front Fill' && RN.chosen.arrays[1].name === 'Main Right');
   ok('No data values on missing-data records', defaultLibrary().filter(r => r.verification === 'missing').every(r => FIELDS.every(f => r[f] === null)));
   return T;
 }
 
-const TD = { LIB_VERSION, upgradeLibrary, FT, LB, BANDS, units, speedOfSound, MATERIALS, PROFILES, SEATING, FIELDS, GEOMETRY_FIELDS, defaultMaterials, defaultLibrary, rec, missingFor, usableLineArray, roomGeo, zoneCapacity, zoneRows, samplePoints, reverb, arrayGeom, quantSplay, solveArray, inWedge, hdist, splAt, vertCovered, boxXYZ, arrayLayout, designMains, compute, demoProject, libToCSV, csvToLib, tests, uid, isNum, deg, rad, wrap180, clamp };
+const TD = { SYSTEM_NAMES, blankZone, blankObject, repairProject, LIB_VERSION, upgradeLibrary, FT, LB, BANDS, units, speedOfSound, MATERIALS, PROFILES, SEATING, FIELDS, GEOMETRY_FIELDS, defaultMaterials, defaultLibrary, rec, missingFor, usableLineArray, roomGeo, zoneCapacity, zoneRows, samplePoints, reverb, arrayGeom, quantSplay, solveArray, inWedge, hdist, splAt, vertCovered, boxXYZ, arrayLayout, designMains, compute, demoProject, libToCSV, csvToLib, tests, uid, isNum, deg, rad, wrap180, clamp };
 root.TD = TD;
 if (typeof module !== 'undefined') module.exports = TD;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -733,7 +783,7 @@ if (typeof module !== 'undefined') module.exports = TD;
 const { units: Un, isNum, FT } = TD;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const APP_VERSION = '1.06';
+const APP_VERSION = '1.07';
 let installEvt = null, swUpdate = null;
 const KEY = 'tdad.projects.v1', CUR = 'tdad.current.v1', DELK = 'tdad.deleted.v1';
 
@@ -762,6 +812,8 @@ function migrate(p) {
   p.settings.spares = Object.assign({}, d.settings.spares, p.settings.spares || {});
   p.design.overrides = p.design.overrides || {};
   p.materials = p.materials || d.materials; p.library = p.library || d.library;
+  // Older saved items missing defaults (type, spacing, flags...) are completed.
+  TD.repairProject(p);
   // Spec-sheet library updates: untouched records refresh; the owner's edits are kept.
   TD.upgradeLibrary(p.library);
   // Anything the app filled in while loading is saved back WITHOUT changing the project's date,
@@ -817,7 +869,7 @@ function F(label, path, kind = 'num', o = {}) {
   const ro = o.ro ? ' readonly tabindex="-1"' : '';
   let input;
   if (kind === 'sel') input = `<select data-p="${path}" data-k="sel"${o.numeric ? ' data-num="1"' : ''}${o.ro ? ' disabled' : ''}>${o.opts.map(([val, l]) => `<option value="${esc(val)}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-  else if (kind === 'chk') return `<label class="f row"><input type="checkbox" data-p="${path}" data-k="chk"${v ? ' checked' : ''}> ${esc(label)}${o.tag || ''}</label>`;
+  else if (kind === 'chk') return `<label class="f row${o.cls ? ' ' + o.cls : ''}"><input type="checkbox" data-p="${path}" data-k="chk"${v ? ' checked' : ''}> ${esc(label)}${o.tag || ''}</label>`;
   else if (kind === 'txt') input = `<input type="text" data-p="${path}" data-k="txt" value="${esc(v)}"${ro}>`;
   else if (kind === 'date') input = `<input type="date" data-p="${path}" data-k="txt" value="${esc(v)}">`;
   else if (kind === 'area') input = `<textarea data-p="${path}" data-k="txt" style="min-height:70px;font-family:Inter">${esc(v)}</textarea>`;
@@ -912,6 +964,7 @@ VIEWS.dashboard = () => {
   const self = ch && ch.cab.power === 'self-powered';
   const crit = R.issues.filter(i => i.s === 'crit').length, warn = R.issues.filter(i => i.s === 'warn').length;
   return `<h2>Project Dashboard</h2><p class="sub">Preliminary loudspeaker system design and production planning. All values update live from one project model.</p>
+  ${projectBox()}
   <div class="panel"><div class="cards">
   ${card('Room (L × W × H)', `${fD(Un.len(P.room.length, U()), 0)}×${fD(Un.len(P.room.width, U()), 0)}×${fD(Un.len(P.room.ceiling, U()), 0)}`, lu() + ' · ' + fV(g.V))}
   ${card('Audience capacity', R.capacity.toLocaleString(), `target ${(+P.audience.target || 0).toLocaleString()} · ${TAGS.calc}`, R.capacity < (P.audience.target || 0) ? 'warn' : '')}
@@ -931,29 +984,56 @@ VIEWS.dashboard = () => {
   ${card('Truck space', '—', 'Phase 5')}
   ${card('Validation', crit ? crit + ' critical' : 'Preliminary', `${warn} warnings · not approved`, crit ? 'crit' : 'warn')}
   </div></div>
-  <div class="g2"><div class="panel"><h3>Project</h3><div class="grid">
-  ${F('Project name', 'meta.project', 'txt')}${F('Client', 'meta.client', 'txt')}${F('Event', 'meta.event', 'txt')}${F('Venue', 'meta.venue', 'txt')}${F('Room', 'meta.room', 'txt')}
-  ${F('Technical Director', 'meta.td', 'txt')}${F('Audio Lead', 'meta.audioLead', 'txt')}${F('Systems Engineer', 'meta.se', 'txt')}${F('Event date', 'meta.date', 'date')}${F('Revision', 'meta.rev', 'txt')}
-  </div><div style="margin-top:10px">${F('Project notes', 'meta.notes', 'area')}</div></div>
-  <div class="panel"><h3>Design validation</h3>${issuesHTML(R.issues)}</div></div>
+  <div class="panel"><h3>Design validation</h3>${issuesHTML(R.issues)}</div>
   ${syncCard()}
   <div class="panel">${drawBox('plan', 'Plan view — geometric coverage', 'short')}</div>`;
 };
-
+/* System name: pick from the list, or "Custom name..." shows a text box. Names not in the list show as custom. */
+function nameField(a) {
+  const id = a.id, ov = P.design.overrides[id] || {}, cur = (typeof ov.name === 'string' && ov.name.trim()) || a.defName || a.name;
+  const pre = TD.SYSTEM_NAMES.includes(cur) && !(ui.customName && ui.customName[id]);
+  return `<label class="f nrow"><span>System name</span><select data-namesel="${esc(id)}" aria-label="System name for ${esc(a.name)}">${TD.SYSTEM_NAMES.map(n => `<option${pre && n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value=""${pre ? '' : ' selected'}>Custom name...</option></select>
+  <input type="text" data-p="design.overrides.${esc(id)}.name" data-k="txt" value="${pre ? '' : esc(cur)}" placeholder="Type a custom name" style="margin-top:6px"${pre ? ' hidden' : ''}></label>`;
+}
+/* Project box: Choose project, then New / Duplicate / Delete, then the project details (same order as TD LED). */
+function projectList() {
+  const all = readAll(); if (!all[P.id]) all[P.id] = P;
+  return Object.values(all).sort((x, y) => upd(y) - upd(x));
+}
+function projectBox() {
+  const list = projectList();
+  return `<div class="panel" id="projCard"><h3>Project</h3>
+  <div class="projbar"><label class="f" style="flex:1;min-width:220px"><span>Choose project · <span id="projCount">${list.length} project${list.length === 1 ? '' : 's'}</span></span>
+  <select id="projSel" aria-label="Open a saved project">${list.map(p => `<option value="${esc(p.id)}"${p.id === P.id ? ' selected' : ''}>${esc((p.meta && p.meta.project) || 'Untitled project')}</option>`).join('')}</select></label>
+  <div class="actions" style="margin:0"><button data-a="pNew">New</button><button data-a="saveas">Duplicate</button><button class="danger" data-a="pDel">Delete</button></div></div>
+  ${ui.confirmDel ? `<div class="pconfirm" role="alert"><span>Delete <b>${esc(P.meta.project || 'Untitled project')}</b> from this device${SYNC.handle ? ' and from the sync file' : ''}? Other devices delete it the next time they sync.</span><button class="danger" data-a="pDelYes">Delete</button><button data-a="pDelNo">Cancel</button></div>` : ''}
+  <div class="grid" style="margin-top:12px">
+  ${F('Project name', 'meta.project', 'txt', { cls: 'nrow' })}${F('Client', 'meta.client', 'txt')}${F('Event', 'meta.event', 'txt')}
+  ${F('Venue', 'meta.venue', 'txt', { cls: 'nrow' })}${F('Room', 'meta.room', 'txt')}
+  ${F('Technical Director', 'meta.td', 'txt', { cls: 'nrow' })}${F('Audio Lead', 'meta.audioLead', 'txt')}${F('Systems Engineer', 'meta.se', 'txt')}
+  ${F('Event date', 'meta.date', 'date', { cls: 'nrow' })}${F('Revision', 'meta.rev', 'txt')}
+  </div><div style="margin-top:10px">${F('Project notes', 'meta.notes', 'area')}</div></div>`;
+}
+function blankProject() {
+  const p = TD.demoProject();
+  p.meta = { project: 'Untitled project', client: '', event: '', venue: '', room: '', td: '', audioLead: '', se: '', date: '', rev: 'A', notes: '' };
+  p.audience.zones = []; p.room.objects = []; p.design.overrides = {};
+  return p;
+}
 VIEWS.room = () => {
   const r = P.room, ch = R.chosen, lockTop = r.trimLock !== 'bottom';
   const a0 = ch && ch.arrays.find(a => a.sol);
   const calcTrim = a0 ? (lockTop ? a0.sol.bottom : a0.sol.top) : null;
   return `<h2>Room Designer</h2><p class="sub">Coordinates: x across the room (0 = centerline), y from the stage wall toward the rear. Heights are above finished floor (AFF).</p>
   <div class="panel"><h3>Room</h3><div class="grid">
-  ${F('Room configuration', 'room.type', 'sel', { opts: [['rect', 'Rectangular ballroom'], ['square', 'Square ballroom'], ['wide', 'Wide convention hall'], ['deep', 'Deep convention hall'], ['arena', 'Arena'], ['irregular', 'Irregular room'], ['outdoor', 'Outdoor event'], ['custom', 'Custom geometry']] })}
+  ${F('Room configuration', 'room.type', 'sel', { cls: 'nrow', opts: [['rect', 'Rectangular ballroom'], ['square', 'Square ballroom'], ['wide', 'Wide convention hall'], ['deep', 'Deep convention hall'], ['arena', 'Arena'], ['irregular', 'Irregular room'], ['outdoor', 'Outdoor event'], ['custom', 'Custom geometry']] })}
   ${F('Stage location', 'room.stageLoc', 'sel', { opts: [['short', 'Stage on short wall'], ['long', 'Stage on long wall'], ['center', 'Center stage'], ['round', 'In the round'], ['thrust', 'Thrust stage']] })}
-  ${F('Room length', 'room.length', 'len')}${F('Room width', 'room.width', 'len')}${F('Ceiling height', 'room.ceiling', 'len')}${F('Usable rigging height', 'room.rigHeight', 'len')}
-  ${F('Stage width', 'room.stageW', 'len')}${F('Stage depth', 'room.stageD', 'len')}${F('Stage height', 'room.stageH', 'len')}
-  ${F('FOH x', 'room.foh.x', 'len')}${F('FOH y', 'room.foh.y', 'len')}${F('FOH width', 'room.foh.w', 'len')}${F('FOH depth', 'room.foh.d', 'len')}
+  ${F('Room length', 'room.length', 'len', { cls: 'nrow' })}${F('Room width', 'room.width', 'len')}${F('Ceiling height', 'room.ceiling', 'len')}${F('Usable rigging height', 'room.rigHeight', 'len')}
+  ${F('Stage width', 'room.stageW', 'len', { cls: 'nrow' })}${F('Stage depth', 'room.stageD', 'len')}${F('Stage height', 'room.stageH', 'len')}
+  ${F('FOH x', 'room.foh.x', 'len', { cls: 'nrow' })}${F('FOH y', 'room.foh.y', 'len')}${F('FOH width', 'room.foh.w', 'len')}${F('FOH depth', 'room.foh.d', 'len')}
   </div></div>
   <div class="panel"><h3>Main array trim</h3><div class="grid">
-  ${F('Trim lock', 'room.trimLock', 'sel', { opts: [['top', 'Lock top trim'], ['bottom', 'Lock bottom trim']] })}
+  ${F('Trim lock', 'room.trimLock', 'sel', { cls: 'nrow', opts: [['top', 'Lock top trim'], ['bottom', 'Lock bottom trim']] })}
   ${lockTop ? F('Top trim (top of array)', 'room.topTrim', 'len', { tag: tag('us') }) : F('Top trim (calculated)', '', 'len', { value: calcTrim, ro: true, tag: tag('calc') })}
   ${!lockTop ? F('Bottom trim (bottom of array)', 'room.bottomTrim', 'len', { tag: tag('us') }) : F('Bottom trim (calculated)', '', 'len', { value: calcTrim, ro: true, tag: tag('calc') })}
   ${F('Minimum bottom clearance', 'room.minBottom', 'len')}
@@ -972,7 +1052,7 @@ VIEWS.audience = () => {
   const a = P.audience;
   return `<h2>Audience Designer</h2><p class="sub">Acoustic calculations target listening areas only. Drag zones in the plan; drag the corner square to resize.</p>
   <div class="panel"><div class="cards">${card('Calculated capacity', R.capacity.toLocaleString(), TAGS.calc)}${card('Effective (occupancy)', Math.round(R.capacity * (P.env.occupancy || 0) / 100).toLocaleString(), P.env.occupancy + '%')}${card('First row from stage', fL(R.firstRow), TAGS.calc)}${card('Last row from stage wall', fL(R.lastRow), TAGS.calc)}${card('Audience width', fL(R.audW), TAGS.calc)}${card('Sample points', R.pts.length, `grid ${fL(R.spacing)}`)}</div>
-  <div class="grid" style="margin-top:12px">${F('Target capacity', 'audience.target', 'num')}${F('Seated listening height', 'audience.seatH', 'len')}${F('Standing listening height', 'audience.standH', 'len')}${F('Occupancy', 'env.occupancy', 'num', { u: '%' })}</div></div>
+  <div class="grid" style="margin-top:12px">${F('Target capacity', 'audience.target', 'num', { cls: 'nrow' })}${F('Seated listening height', 'audience.seatH', 'len')}${F('Standing listening height', 'audience.standH', 'len')}${F('Occupancy', 'env.occupancy', 'num', { u: '%' })}</div></div>
   <div class="panel">${layersHTML()}${drawBox('plan', 'Plan view — audience zones')}</div>
   <div class="panel"><h3>Zones</h3>${a.zones.map((z, i) => zoneEditor(z, i)).join('')}
   <div class="actions"><button data-a="addzone">Add zone</button><button data-a="genzones">Generate theater block from target capacity</button></div></div>`;
@@ -980,11 +1060,11 @@ VIEWS.audience = () => {
 function zoneEditor(z, i) {
   const c = R.caps[i] || {}, S = TD.SEATING[z.type] || TD.SEATING.custom, p = `audience.zones.${i}`;
   return `<div class="zone ${ui.sel && ui.sel.id === z.id ? 'sel' : ''}"><header><b>${esc(z.name)}</b><span class="num">${c.cap?.toLocaleString() ?? 0} seats${c.rows ? ` · ${c.rows.rows} rows × ${c.rows.seats}` : ''}</span><button class="sm" data-a="dupzone" data-i="${i}">Duplicate</button><button class="sm danger" data-a="delzone" data-i="${i}">Remove</button></header><div class="grid">
-  ${F('Name', p + '.name', 'txt')}${F('Seating', p + '.type', 'sel', { opts: Object.entries(TD.SEATING).map(([k, v]) => [k, v.n]) })}
-  ${F('Left edge x', p + '.x', 'len')}${F('Front edge y', p + '.y', 'len')}${F('Width', p + '.w', 'len')}${F('Depth', p + '.d', 'len')}
-  ${S.rows ? F('Row spacing', p + '.rowSp', 'len') + F('Seat spacing', p + '.seatSp', 'len') + F('Aisle width (total)', p + '.aisle', 'len') : F('Area per person', p + '.dens', 'num', { u: 'm²', ph: String(S.dens) })}
-  ${F('Seating elevation', p + '.elev', 'len')}${F('Rake angle', p + '.rake', 'num', { u: '°' })}${F('Capacity override', p + '.capOverride', 'num', { ph: 'auto' })}
-  ${F('Standing audience', p + '.standing', 'chk')}${F('Balcony', p + '.balcony', 'chk')}${F('Exclude from coverage', p + '.excluded', 'chk')}</div></div>`;
+  ${F('Name', p + '.name', 'txt', { cls: 'nrow' })}${F('Seating', p + '.type', 'sel', { opts: Object.entries(TD.SEATING).map(([k, v]) => [k, v.n]) })}
+  ${F('Left edge x', p + '.x', 'len', { cls: 'nrow' })}${F('Front edge y', p + '.y', 'len')}${F('Width', p + '.w', 'len')}${F('Depth', p + '.d', 'len')}
+  ${S.rows ? F('Row spacing', p + '.rowSp', 'len', { cls: 'nrow' }) + F('Seat spacing', p + '.seatSp', 'len') + F('Aisle width (total)', p + '.aisle', 'len') : F('Area per person', p + '.dens', 'num', { cls: 'nrow', u: 'm²', ph: String(S.dens) })}
+  ${F('Seating elevation', p + '.elev', 'len', { cls: 'nrow' })}${F('Rake angle', p + '.rake', 'num', { u: '°' })}${F('Capacity override', p + '.capOverride', 'num', { ph: 'auto' })}
+  ${F('Standing audience', p + '.standing', 'chk', { cls: 'nrow' })}${F('Balcony', p + '.balcony', 'chk')}${F('Exclude from coverage', p + '.excluded', 'chk')}</div></div>`;
 }
 
 VIEWS.env = () => {
@@ -993,12 +1073,12 @@ VIEWS.env = () => {
   const bars = rt.applicable ? rt.bands.map(b => `<tr><td class="n">${b.f >= 1000 ? b.f / 1000 + ' k' : b.f}</td><td class="n">${b.alpha.toFixed(3)}</td><td class="n">${b.sabine.toFixed(2)}</td><td class="n">${b.eyring.toFixed(2)}</td><td style="width:40%"><div class="bar"><i style="width:${Math.min(100, b.eyring / 4 * 100)}%;background:${b.eyring > 2 ? 'var(--crit)' : b.eyring > 1.4 ? 'var(--warn)' : 'var(--ok)'}"></i></div></td></tr>`).join('') : '';
   return `<h2>Acoustic Environment</h2><p class="sub">Statistical reverberation estimate from an editable absorption database. Speech intelligibility (STI) is not calculated — it requires measured or modeled acoustic data.</p>
   <div class="g2"><div class="panel"><h3>Surfaces</h3><div class="grid">
-  ${F('Indoor event', 'env.indoor', 'chk')}${F('Floor', 'env.floor', 'sel', { opts: opt('floor') })}${F('Stage wall', 'env.walls.stage', 'sel', { opts: opt('wall') })}${F('Rear wall', 'env.walls.rear', 'sel', { opts: opt('wall') })}
+  ${F('Indoor event', 'env.indoor', 'chk', { cls: 'nrow' })}${F('Floor', 'env.floor', 'sel', { cls: 'nrow', opts: opt('floor') })}${F('Stage wall', 'env.walls.stage', 'sel', { opts: opt('wall') })}${F('Rear wall', 'env.walls.rear', 'sel', { opts: opt('wall') })}
   ${F('Left wall', 'env.walls.left', 'sel', { opts: opt('wall') })}${F('Right wall', 'env.walls.right', 'sel', { opts: opt('wall') })}${F('Ceiling', 'env.ceiling', 'sel', { opts: opt('ceiling') })}
   ${F('Empty seat type', 'env.seating', 'sel', { opts: [['upholstered', 'Upholstered'], ['hard', 'Hard']] })}</div>
   <h3 style="margin-top:14px">Conditions</h3><div class="grid">
-  ${F('Temperature', 'env.temp', 'temp')}${F('Relative humidity', 'env.rh', 'num', { u: '%' })}${F('Background noise', 'env.noise', 'num', { u: 'dBA' })}${F('Audience occupancy', 'env.occupancy', 'num', { u: '%' })}
-  ${F('Curtain coverage of walls', 'env.curtainPct', 'num', { u: '%' })}${F('Acoustic treatment of walls', 'env.treatPct', 'num', { u: '%' })}</div>
+  ${F('Temperature', 'env.temp', 'temp', { cls: 'nrow' })}${F('Relative humidity', 'env.rh', 'num', { u: '%' })}${F('Background noise', 'env.noise', 'num', { u: 'dBA' })}${F('Audience occupancy', 'env.occupancy', 'num', { u: '%' })}
+  ${F('Curtain coverage of walls', 'env.curtainPct', 'num', { cls: 'nrow', u: '%' })}${F('Acoustic treatment of walls', 'env.treatPct', 'num', { u: '%' })}</div>
   <p class="note info">Speed of sound at ${fD(Un.temp(e.temp, U()), 1)} ${Un.tu(U())}: <span class="num">${R.c.toFixed(1)} m/s (${(R.c / FT).toFixed(0)} ft/s)</span> ${tag('calc')}</p></div>
   <div class="panel"><h3>Reverberation estimate ${tag('est')}</h3>${rt.applicable ? `<div class="cards">${card('Volume', fV(rt.V))}${card('Surface area', fA(rt.S))}${card('Mid RT (500–1k, Eyring)', rt.mid.toFixed(2) + ' s', '', rt.mid > 2 ? 'crit' : rt.mid > 1.4 ? 'warn' : 'okc')}</div>
   <div class="scroll" style="margin-top:10px"><table><thead><tr><th class="n">Hz</th><th class="n">Mean α</th><th class="n">Sabine s</th><th class="n">Eyring s</th><th>Eyring</th></tr></thead><tbody>${bars}</tbody></table></div>
@@ -1046,15 +1126,15 @@ VIEWS.mains = () => {
   const manual = d.mode === 'manual';
   return `<h2>Main Array Designer</h2><p class="sub">Geometric aiming in three dimensions against audience sample points. Cabinet count, splays and trims are preliminary and require validation in manufacturer prediction software.</p>
   <div class="panel"><div class="grid">
-  ${F('Design mode', 'design.mode', 'sel', { opts: [['auto', 'Automatic (all manufacturers)'], ['mfr', 'Manufacturer-specific'], ['cabinet', 'Cabinet-specific'], ['manual', 'Manual']] })}
+  ${F('Design mode', 'design.mode', 'sel', { cls: 'nrow', opts: [['auto', 'Automatic (all manufacturers)'], ['mfr', 'Manufacturer-specific'], ['cabinet', 'Cabinet-specific'], ['manual', 'Manual']] })}
   ${F('Level', 'design.level', 'sel', { opts: [['quick', 'Quick estimate'], ['detailed', 'Detailed design']] })}
   ${d.mode === 'mfr' ? F('Manufacturer', 'design.manufacturer', 'sel', { opts: mfrs.map(m => [m, m]) }) : ''}
   ${d.mode === 'cabinet' || manual ? F('Cabinet model', 'design.model', 'sel', { opts: la.map(c => [c.id, `${c.manufacturer} ${c.model}${TD.usableLineArray(c) ? '' : ' (data missing)'}`]) }) : ''}
-  ${F('Configuration', 'design.config', 'sel', { opts: [['LR', 'Left / right'], ['LCR', 'Left / center / right'], ['LR4', 'Four arrays (L/R + sides)'], ['LR6', 'Six arrays (L/R + 2 sides each)']] })}
+  ${F('Configuration', 'design.config', 'sel', { cls: 'nrow', opts: [['LR', 'Left / right'], ['LCR', 'Left / center / right'], ['LR4', 'Four arrays (L/R + sides)'], ['LR6', 'Six arrays (L/R + 2 sides each)']] })}
   ${F('Array line (y)', 'design.arrayY', 'len')}${F('Offset beyond stage edge', 'design.mainOffset', 'len')}${d.config === 'LR4' || d.config === 'LR6' ? F('Side array spacing', 'design.outerSpacing', 'len') : ''}
   ${ch && Array.isArray(ch.cab.hCovOptions) ? F('Horizontal pattern', 'design.hCovSel', 'sel', { numeric: true, opts: ch.cab.hCovOptions.map(v => [v, v + '°']) }) : ''}
-  ${F('Event profile', 'profile.id', 'sel', { opts: Object.entries(TD.PROFILES).map(([k, v]) => [k, v.n]) })}
-  </div><div class="grid" style="margin-top:10px">${F('Target continuous SPL', 'profile.cont', 'num', { u: 'dB' + P.profile.w })}${F('Target peak SPL', 'profile.peak', 'num', { u: 'dB' })}${F('Required headroom', 'profile.head', 'num', { u: 'dB' })}${F('Max front-to-back variation', 'profile.fb', 'num', { u: 'dB' })}${F('Max side-to-side variation', 'profile.ss', 'num', { u: 'dB' })}${F('Max acceptable throw', 'profile.throwMax', 'num', { u: 'ft' })}${F('Measurement weighting', 'profile.w', 'sel', { opts: [['A', 'A'], ['C', 'C'], ['Z', 'Z']] })}${F('Low-frequency target', 'profile.low', 'num', { u: 'Hz' })}</div>
+  ${F('Event profile', 'profile.id', 'sel', { cls: 'nrow', opts: Object.entries(TD.PROFILES).map(([k, v]) => [k, v.n]) })}
+  </div><div class="grid" style="margin-top:10px">${F('Target continuous SPL', 'profile.cont', 'num', { cls: 'nrow', u: 'dB' + P.profile.w })}${F('Target peak SPL', 'profile.peak', 'num', { u: 'dB' })}${F('Required headroom', 'profile.head', 'num', { u: 'dB' })}${F('Max front-to-back variation', 'profile.fb', 'num', { cls: 'nrow', u: 'dB' })}${F('Max side-to-side variation', 'profile.ss', 'num', { u: 'dB' })}${F('Max acceptable throw', 'profile.throwMax', 'num', { cls: 'nrow', u: 'ft' })}${F('Measurement weighting', 'profile.w', 'sel', { opts: [['A', 'A'], ['C', 'C'], ['Z', 'Z']] })}${F('Low-frequency target', 'profile.low', 'num', { u: 'Hz' })}</div>
   <p class="note info">Required far-seat capability = target peak + headroom = <b class="num">${M.need} dB</b>. Event profile values are editable starting assumptions.</p></div>
   ${M.unusable.length ? `<details class="calc"><summary>${M.unusable.length} cabinets excluded — insufficient data</summary><p class="sub" style="margin-top:8px">${M.unusable.map(u => `${esc(u.cab.manufacturer)} ${esc(u.cab.model)} (${esc(u.reason)})`).join(' · ')}</p><p class="note">Enter verified height, horizontal coverage and maximum splay in the Speaker Library to include variable-splay models. Constant-curvature models (A Series, VRX) need their own calculation, planned for a later version.</p></details>` : ''}
   ${!ch ? `<div class="panel"><h3>No design</h3><p>No cabinet in the selected scope has enough data to calculate a design. Nothing is estimated in its place.</p></div>` : `
@@ -1065,7 +1145,7 @@ VIEWS.mains = () => {
   <div class="panel scroll"><h3>Inter-cabinet splays (top → bottom)</h3><table><thead><tr><th>Array</th>${Array.from({ length: Math.max(...arrs.filter(a => a.sol).map(a => a.sol.n)) }, (_, i) => `<th class="n">${i + 1}</th>`).join('')}</tr></thead><tbody>
   ${arrs.filter(a => a.sol).map(a => `<tr><td><b>${esc(a.name)}</b><br><small>tilt</small></td>${a.sol.splays.map((s, i) => `<td class="n">${i ? s + '°' : 'site'}<br><small>${a.sol.tilts[i].toFixed(1)}°</small></td>`).join('')}</tr>`).join('')}</tbody></table></div>
   <div class="panel"><h3>Per-array overrides</h3><p class="sub">Positions can also be dragged in the plan view. ${manual ? 'Manual mode: set quantity, site angle and splays (comma list, cabinet 1→2 first).' : 'Switch to Manual mode to set quantities and splays.'}</p>
-  ${arrs.map(a => `<div class="zone"><header><b>${esc(a.name)}</b><button class="sm" data-a="clrov" data-id="${a.id}">Reset to automatic</button></header><div class="grid">${F('x', `design.overrides.${a.id}.x`, 'len', { value: a.x })}${F('y', `design.overrides.${a.id}.y`, 'len', { value: a.y })}${F('Azimuth (blank = auto)', `design.overrides.${a.id}.az`, 'num', { u: '°', ph: a.az.toFixed(1) })}${manual ? F('Quantity', `design.overrides.${a.id}.n`, 'num', { ph: '12' }) + F('Site angle (top cabinet)', `design.overrides.${a.id}.site`, 'num', { u: '°' }) + F('Splays', `design.overrides.${a.id}.splays`, 'list') : ''}</div></div>`).join('')}</div>
+  ${arrs.map(a => `<div class="zone"><header><b>${esc(a.name)}</b><button class="sm" data-a="clrov" data-id="${a.id}">Reset to automatic</button></header><div class="grid">${nameField(a)}${F('x', `design.overrides.${a.id}.x`, 'len', { value: a.x, cls: 'nrow' })}${F('y', `design.overrides.${a.id}.y`, 'len', { value: a.y })}${F('Azimuth (blank = auto)', `design.overrides.${a.id}.az`, 'num', { u: '°', ph: a.az.toFixed(1) })}${manual ? F('Quantity', `design.overrides.${a.id}.n`, 'num', { ph: '12', cls: 'nrow' }) + F('Site angle (top cabinet)', `design.overrides.${a.id}.site`, 'num', { u: '°' }) + F('Splays', `design.overrides.${a.id}.splays`, 'list') : ''}</div></div>`).join('')}</div>
   ${calcBox('main array design', [['Inputs', `${R.pts.length} audience sample points (grid ${fL(R.spacing)}), trims, ${P.room.trimLock} trim locked, cabinet height/depth, splay limits, horizontal pattern ${ch.hCov}°`], ['Method', 'Per array: points within the horizontal pattern define near and far horizontal throw. Cabinets are aimed at targets spaced evenly in distance from far (top) to near (bottom); each cabinet axis is aimed from its own acoustic center using full 3-D side-plane geometry (hinged front edges, iterated 10×). Splays are differences between adjacent aim angles, rounded to the nearest listed manufacturer angle. Quantity = smallest count meeting splay limits, trim clearance and far-seat output.'], ['Not used', 'No universal −3 dB/doubling rule; no SPL multiplication by cabinet count; no summing of cabinet vertical dispersion.'], ['Output estimate', 'Incoherent power sum of cabinets as on-axis point sources at published max SPL, inverse-square. Broadband, ignores vertical directivity, coupling, air absorption and room gain. Planning range only.'], ['Assumptions', 'Cabinet depth defaults to 0.5 m if missing; trim = top/bottom of cabinet bodies (frame not included); horizontal pattern treated as a hard wedge.'], ['Data source', `${esc(ch.cab.model)}: ${ch.cab.verification === 'reference' ? 'Unverified reference values' : esc(ch.cab.verification)}`], ['Validation', 'Requires L-Acoustics Soundvision / JBL Line Array Calculator / Meyer MAPP 3D, manufacturer mechanical validation and qualified rigging approval.']])}`}
   <div class="panel"><h3>Main array issues</h3>${issuesHTML(R.issues.filter(i => /Main|Side|Library/.test(i.area)))}</div>`;
 };
@@ -1090,7 +1170,7 @@ PROPS.room = PROPS.audience = PROPS.coverage = PROPS.dashboard = () => selProps(
 function selProps() {
   const s = ui.sel;
   if (s && s.type === 'zone') { const i = zoneIdx(s.id); if (i >= 0) return `<h3>Selected zone</h3>${zoneEditor(P.audience.zones[i], i)}`; }
-  if (s && s.type === 'obj') { const i = objIdx(s.id); if (i >= 0) { const p = `room.objects.${i}`; return `<h3>Selected object</h3><div class="grid" style="grid-template-columns:1fr 1fr">${F('Type', p + '.type', 'sel', { opts: OBJTYPES })}${F('Name', p + '.name', 'txt')}${F('x', p + '.x', 'len')}${F('y', p + '.y', 'len')}${F('Width', p + '.w', 'len')}${F('Depth', p + '.dep', 'len')}${F('Bottom', p + '.zb', 'len')}${F('Top', p + '.zt', 'len')}</div>`; } }
+  if (s && s.type === 'obj') { const i = objIdx(s.id); if (i >= 0) { const p = `room.objects.${i}`; return `<h3>Selected object</h3><div class="grid" style="grid-template-columns:1fr 1fr">${F('Type', p + '.type', 'sel', { cls: 'nrow', opts: OBJTYPES })}${F('Name', p + '.name', 'txt', { cls: 'nrow' })}${F('x', p + '.x', 'len', { cls: 'nrow' })}${F('y', p + '.y', 'len')}${F('Width', p + '.w', 'len')}${F('Depth', p + '.dep', 'len')}${F('Bottom', p + '.zb', 'len', { cls: 'nrow' })}${F('Top', p + '.zt', 'len')}</div>`; } }
   if (s && s.type === 'arr' && R.chosen) { const a = R.chosen.arrays.find(x => x.id === s.id); if (a && a.sol) return `<h3>${esc(a.name)}</h3><div class="cards" style="grid-template-columns:1fr 1fr">${card('Cabinets', a.sol.n + ' × ' + esc(R.chosen.cab.model))}${card('Azimuth', a.az.toFixed(1) + '°')}${card('Top trim', fL(a.sol.top))}${card('Bottom trim', fL(a.sol.bottom))}${card('Near throw', fL(a.near, 0))}${card('Far throw', fL(a.far, 0))}${card('Vertical aim span', a.vSpan.toFixed(1) + '°')}${card('Weight (cab.)', fW(a.cabWeight))}</div><h3 style="margin-top:12px">Checks</h3>${issuesHTML(a.checks.map(c => ({ s: c.s, area: '', t: c.t })))}<div class="actions"><a href="#mains">Edit in Main Array Designer</a></div>`; }
   return `<h3>Design status</h3><p class="sub">Click a zone, array or object in a drawing to edit its properties here.</p>${issuesHTML(R.issues.filter(i => i.s === 'crit').concat(R.issues.filter(i => i.s === 'warn').slice(0, 6)))}`;
 }
@@ -1137,9 +1217,9 @@ VIEWS.settings = () => {
   const s = P.settings, T = ui.tests;
   const all = readAll();
   return `<h2>Application Settings</h2><div class="g2"><div class="panel"><h3>Preferences</h3><div class="grid">
-  ${F('Units', 'settings.units', 'sel', { opts: [['imperial', 'Imperial'], ['metric', 'Metric']] })}${F('Theme', 'settings.theme', 'sel', { opts: [['dark', 'Dark'], ['light', 'Light']] })}
-  ${F('Quick grid spacing', 'settings.gridQuick', 'len')}${F('Detailed grid spacing', 'settings.gridFine', 'len')}${F('Snap to grid', 'settings.snap', 'chk')}${F('Snap step', 'settings.snapStep', 'len')}
-  ${F('Cabinet search cap (when mfr max unknown)', 'settings.capN', 'num')}</div>
+  ${F('Units', 'settings.units', 'sel', { cls: 'nrow', opts: [['imperial', 'Imperial'], ['metric', 'Metric']] })}${F('Theme', 'settings.theme', 'sel', { opts: [['dark', 'Dark'], ['light', 'Light']] })}
+  ${F('Quick grid spacing', 'settings.gridQuick', 'len', { cls: 'nrow' })}${F('Detailed grid spacing', 'settings.gridFine', 'len')}${F('Snap to grid', 'settings.snap', 'chk', { cls: 'nrow' })}${F('Snap step', 'settings.snapStep', 'len')}
+  ${F('Cabinet search cap (when mfr max unknown)', 'settings.capN', 'num', { cls: 'nrow' })}</div>
   <h3 style="margin-top:14px">Spares by category</h3><div class="grid">${Object.keys(s.spares).map(k => F(k, `settings.spares.${k}`, 'num', { u: '%' })).join('')}</div></div>
   <div class="panel"><h3>Projects in this browser</h3><div class="scroll"><table><tbody>${Object.values(all).sort((x, y) => upd(y) - upd(x)).map(p => `<tr><td><b>${esc(p.meta?.project)}</b><br><small>Rev ${esc(p.meta?.rev)} · ${esc((p.saved || '').slice(0, 16).replace('T', ' '))}</small></td><td class="n">${p.id === P.id ? 'open' : `<button class="sm" data-a="open" data-id="${esc(p.id)}">Open</button> <button class="sm danger" data-a="delproj" data-id="${esc(p.id)}">Delete</button>`}</td></tr>`).join('') || '<tr><td>None saved yet.</td></tr>'}</tbody></table></div>
   <div class="actions"><button data-a="newdemo">New from sample</button><button data-a="saveas">Duplicate current</button></div>
@@ -1358,16 +1438,16 @@ document.addEventListener('click', e => {
     nav: () => { ui.nav = !ui.nav; render(); }, mnav: () => { ui.mopen = !ui.mopen; render(); },
     units: () => { P.settings.units = b.dataset.v; commit(); }, theme: () => { P.settings.theme = b.dataset.v; commit(); },
     heat: () => { ui.heat = b.dataset.v; render(); },
-    addobj: () => { P.room.objects.push({ id: TD.uid(), type: 'scenic', name: 'New object', x: 0, y: P.room.stageD + 3, w: 3, dep: 1, zb: 0, zt: 3 }); commit(); },
+    addobj: () => { P.room.objects.push(TD.blankObject(P)); commit(); },
     delobj: () => { P.room.objects.splice(i, 1); commit(); },
-    addzone: () => { P.audience.zones.push({ id: TD.uid(), name: 'Zone ' + (P.audience.zones.length + 1), type: 'theater', x: -5, y: P.room.stageD + 5, w: 10, d: 10, rowSp: .9144, seatSp: .508, aisle: 0, elev: 0, rake: 0, excluded: false }); commit(); },
+    addzone: () => { P.audience.zones.push(TD.blankZone(P, P.audience.zones.length + 1)); commit(); },
     dupzone: () => { const z = JSON.parse(JSON.stringify(P.audience.zones[i])); z.id = TD.uid(); z.name += ' copy'; z.x += 2; z.y += 2; P.audience.zones.push(z); commit(); },
     delzone: () => { P.audience.zones.splice(i, 1); ui.sel = null; commit(); },
     genzones: () => {
       const r = P.room, tgt = +P.audience.target || 1000, gx = R.geo.across, aisleC = 6 * FT, side = 6 * FT, rowSp = .9144, seatSp = .508;
       const W = Math.min(gx - 2 * side, r.stageW * 1.5), half = (W - aisleC) / 2, perRow = 2 * Math.floor(half / seatSp + 1e-9), rows = Math.ceil(tgt / perRow);
       const y0 = r.stageD + (R.firstRow ?? 12 * FT);
-      P.audience.zones = [{ n: 'L', x: -W / 2 }, { n: 'R', x: aisleC / 2 }].map(o => ({ id: TD.uid(), name: 'Block ' + o.n, type: 'theater', x: o.x, y: y0, w: half, d: rows * rowSp, rowSp, seatSp, aisle: 0, elev: 0, rake: 0, excluded: false }));
+      P.audience.zones = [{ n: 'L', x: -W / 2 }, { n: 'R', x: aisleC / 2 }].map(o => Object.assign(TD.blankZone(P), { name: 'Block ' + o.n, x: o.x, y: y0, w: half, d: rows * rowSp, rowSp, seatSp }));
       commit(); toast(`Generated ${rows} rows × ${perRow} seats`);
     },
     resetmat: () => { P.materials = TD.defaultMaterials(); commit(); },
@@ -1389,7 +1469,7 @@ document.addEventListener('click', e => {
     newdemo: () => { saveNow(); P = TD.demoProject(); P.pristine = true; ui.vb = {}; ui.sel = null; commit(); toast('New project from sample'); },
     open: () => { saveNow(); const all = readAll(); if (all[b.dataset.id]) { P = migrate(all[b.dataset.id]); ui.vb = {}; ui.sel = null; commit(); } },
     delproj: () => { const all = readAll(), id = b.dataset.id; delete all[id]; writeAll(all); const d = readDel(); d[id] = Date.now(); writeDel(d); SYNC.changed(); render(); },
-    clrov: () => { delete P.design.overrides[b.dataset.id]; commit(); },
+    clrov: () => { const o = P.design.overrides[b.dataset.id], nm = o && o.name; if (nm) P.design.overrides[b.dataset.id] = { name: nm }; else delete P.design.overrides[b.dataset.id]; commit(); },
     tests: () => { ui.tests = TD.tests(); render(); },
     handoff: () => copy(handoff(), 'Handoff JSON'), summary: () => copy(summaryText(), 'Summary'),
     dlproj: () => download(fname('.tdaudio.json'), JSON.stringify(P, null, 1), 'application/json'),
@@ -1399,6 +1479,17 @@ document.addEventListener('click', e => {
     dlsummary: () => download(fname('_Summary.txt'), summaryText(), 'text/plain'),
     install: async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch (e) { } installEvt = null; paintTop(); },
     reload: () => { saveNow(); location.reload(); },
+    pNew: () => { saveNow(); P = blankProject(); ui.vb = {}; ui.sel = null; ui.confirmDel = false; commit(); toast('New project'); },
+    pDel: () => { ui.confirmDel = true; render(); },
+    pDelNo: () => { ui.confirmDel = false; render(); },
+    pDelYes: () => {
+      const all = readAll(), id = P.id; delete all[id]; writeAll(all); const d = readDel(); d[id] = Date.now(); writeDel(d);
+      const rest = Object.keys(all).sort((x, y) => upd(all[y]) - upd(all[x]));
+      ui.confirmDel = false; ui.vb = {}; ui.sel = null;
+      if (rest.length) { P = migrate(all[rest[0]]); try { localStorage.setItem(CUR, P.id); } catch (e) { } R = TD.compute(P); render(); }
+      else { P = blankProject(); commit(); }
+      SYNC.changed(); toast('Project deleted');
+    },
     tdSync: () => { if (SYNC.canLink) SYNC.now(true); else { if (ui.view !== 'dashboard') location.hash = 'dashboard'; setTimeout(() => { const c = $('#syncCard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80); } },
     syNow: () => SYNC.now(true), syNew: () => SYNC.link(true), syPick: () => SYNC.link(false), syOff: () => SYNC.unlink(),
     syOpen: () => { const f = $('#syFile'); if (f) f.click(); }, sySave: () => SYNC.saveByHand(),
@@ -1413,6 +1504,14 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const f = e.target;
+  if (f.dataset && f.dataset.namesel !== undefined) {
+    const id = f.dataset.namesel, v = f.value, o = P.design.overrides[id] = P.design.overrides[id] || {};
+    ui.customName = ui.customName || {};
+    if (v) { o.name = v; ui.customName[id] = false; commit(); }
+    else { ui.customName[id] = true; if (TD.SYSTEM_NAMES.includes(o.name)) o.name = ''; commit(); const t = document.querySelector(`input[data-p="design.overrides.${CSS.escape(id)}.name"]`); if (t) t.focus(); }
+    return;
+  }
+  if (f.id === 'projSel') { saveNow(); const all = readAll(); if (all[f.value]) { P = migrate(all[f.value]); ui.vb = {}; ui.sel = null; ui.confirmDel = false; try { localStorage.setItem(CUR, P.id); } catch (e) { } R = TD.compute(P); render(); } return; }
   if (f.id === 'syFile') { const file = f.files && f.files[0]; if (file) SYNC.open(file); f.value = ''; return; }
   if (f.id !== 'libfile' && f.id !== 'projfile') return;
   const file = f.files[0]; if (!file) return;

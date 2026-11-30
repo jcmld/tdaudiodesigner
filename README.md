@@ -28,6 +28,13 @@ Offline mode needs HTTPS, which GitHub Pages provides. Opening `index.html` stra
 
 After you have opened it online once, it works with no internet. It opens in its own window with the gold TD AUDIO icon and is called **TD Audio** on the home screen. It uses the device's own fonts, so nothing has to download.
 
+## Projects and system names (v1.07)
+
+- **Project Dashboard:** the **Project** box comes first. Use **Choose project** to switch projects, then **New**, **Duplicate** or **Delete** (Delete asks you to confirm, and the deletion reaches your other devices through the sync file). The project details follow; totals come after.
+- **System names:** in **Main Array Designer → Per-array overrides**, each system has a **System name** drop-down: Main Left, Main Right, Center, Front Fill, Delay 1, Delay 2, Out Fill, Subs, or **Custom name...**, which shows a text box. Names you typed before keep working and show as custom. **Reset to automatic** keeps the name.
+- Forms are laid out in rows: related inputs sit on one row and each new group starts a new row.
+- A new zone or room object always gets all its default settings, and older saved items that are missing some are completed when the project opens (without changing its date).
+
 ## Speaker library data (v1.02–v1.04)
 
 L-Acoustics records now come from official documents the owner supplied. Each record shows its source document and revision.

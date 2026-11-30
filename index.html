@@ -16,7 +16,7 @@ body{--sans:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif
 --crit:#ef4444;--warn:#f59e0b;--ok:#22c55e;color-scheme:dark}
 body[data-mode=light]{--bg:#e9edf1;--pan:#ffffff;--pan2:#f4f6f8;--line:#d0d7de;--ink:#161a1f;--mut:#5a6570;--hi:#000;--field:#fff;--aud:#6b7280;color-scheme:light}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
+html{height:100%}body{min-height:100%}  /* not height:100%, which stopped the top bar staying pinned */
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans);overflow-x:clip}
 h1,h2,h3{font-family:var(--sans);margin:0;line-height:1.15}
 h1{font-size:17px;font-weight:700}h2{font-size:20px;font-weight:600;margin-bottom:4px}h3{font-size:15px;font-weight:600;margin:0 0 8px}
@@ -83,6 +83,7 @@ details.calc summary{cursor:pointer;font-weight:600;font-size:13px}details.calc 
 .bar{height:8px;background:var(--pan2);border-radius:4px;overflow:hidden;min-width:60px}.bar i{display:block;height:100%;background:var(--main)}
 .actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .zone{border:1px solid var(--line);border-radius:7px;padding:10px;margin-bottom:10px;background:var(--pan2)}.zone.sel{border-color:var(--main)}
+.eqt td .f{min-width:70px}.eqt td .inp i{display:none}.eqh td{background:var(--pan2);font-weight:600}
 .projbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end}
 .pconfirm{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;border:1px solid var(--crit);border-radius:7px;background:color-mix(in srgb,var(--crit) 8%,transparent)}.pconfirm span{flex:1 1 240px}
 .zone header{display:flex;align-items:center;gap:8px;margin-bottom:8px}.zone header b{flex:1}
@@ -93,7 +94,7 @@ details.calc summary{cursor:pointer;font-weight:600;font-size:13px}details.calc 
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 .mobnav{display:none}
 @media(max-width:1100px){#shell,#shell.noprops{grid-template-columns:200px minmax(0,1fr)}#shell.nonav,#shell.nonav.noprops{grid-template-columns:44px minmax(0,1fr)}aside{grid-column:2;position:static;height:auto;border-left:0;border-top:1px solid var(--line)}}
-@media(max-width:760px){#shell,#shell.nonav,#shell.noprops,#shell.nonav.noprops{grid-template-columns:minmax(0,1fr)}nav{display:none;position:fixed;top:52px;left:0;z-index:30;width:240px;box-shadow:4px 0 20px rgba(0,0,0,.4)}#shell.mopen nav{display:block}#shell.nonav nav a span,#shell.nonav nav a i{display:inline}aside{grid-column:1}.mobnav{display:inline-flex}.navtog{display:none}.g2{grid-template-columns:minmax(0,1fr)}main{padding:12px}.draw{height:360px}details.calc dl{grid-template-columns:110px minmax(0,1fr)}input,select{font-size:16px}}
+@media(max-width:760px){#top{position:static}#shell,#shell.nonav,#shell.noprops,#shell.nonav.noprops{grid-template-columns:minmax(0,1fr)}nav{display:none;position:fixed;top:52px;left:0;z-index:30;width:240px;box-shadow:4px 0 20px rgba(0,0,0,.4)}#shell.mopen nav{display:block}#shell.nonav nav a span,#shell.nonav nav a i{display:inline}aside{grid-column:1}.mobnav{display:inline-flex}.navtog{display:none}.g2{grid-template-columns:minmax(0,1fr)}main{padding:12px}.draw{height:360px}details.calc dl{grid-template-columns:110px minmax(0,1fr)}input,select{font-size:16px}}
 @media print{nav,aside,#top .seg,#top button,.dtools{display:none}#shell{display:block}}
 </style></head>
 <body data-mode="dark">
@@ -647,6 +648,107 @@ function repairProject(p) {
   return n;
 }
 
+
+/* ---------- Equipment list (same layout as TD LED Wall Designer's equipmentXlsx) ----------
+   One count column per system, then Need (total) = SUM of the system columns, Spare %, Order, On ERF, Short / over, Note.
+   Spare % and On ERF are inputs kept in p.equip. Rows the design does not calculate yet are left for the user to enter. */
+const VERLABEL = { verified: 'Manufacturer Verified', partial: 'Partly Verified', reference: 'Unverified Reference', user: 'User Supplied', missing: 'Missing Data' };
+function equipmentRows(p, R) {
+  const ch = R.chosen, arrs = ch ? ch.arrays.filter(a => a.sol) : [], per = arrs.map(a => ({ id: a.id, name: a.name }));
+  const E = p.equip || {}, sp = E.spare || {}, hv = E.have || {}, S = p.settings.spares || {}, rows = [];
+  const head = t => rows.push({ head: t });
+  const item = (key, name, counts, defSpare, note, unitWt) => {
+    const need = counts ? sum(counts.map(v => v || 0)) : null, spare = isNum(sp[key]) ? sp[key] : (defSpare || 0);
+    const order = need === null ? null : Math.max(0, Math.ceil(need * (1 + spare / 100) - 1e-9)), have = isNum(hv[key]) ? hv[key] : null;
+    rows.push({ key, item: name, counts, need, spare, order, have, diff: have === null || order === null ? null : have - order, note: note || '', unitWt: isNum(unitWt) ? unitWt : null });
+  };
+  head('Main loudspeakers');
+  if (ch) item('main:' + ch.cab.id, `${ch.cab.manufacturer} ${ch.cab.model}`, arrs.map(a => a.sol.n), S.main, `${VERLABEL[ch.cab.verification] || ch.cab.verification}${ch.cab.docRev ? ' · ' + ch.cab.docRev : ''}`, ch.cab.weight);
+  else rows.push({ key: 'none', item: 'No main array design yet', counts: null, need: null, spare: 0, order: null, have: null, diff: null, note: 'Enter speaker data in the Speaker Library', unitWt: null });
+  head('Rigging');
+  if (ch) {
+    item('frame:' + ch.cab.id, ch.cab.frameModel || 'Fly frame (model not in library)', arrs.map(() => 1), 0, ch.cab.frameModel ? 'Frame from the manufacturer kit list or datasheet; confirm model and accessories' : 'Missing Data: enter the fly frame in the Speaker Library', ch.cab.frameWeight);
+    item('motors', 'Hoists / motors', null, 0, 'Phase 4: needs below-hook loads, frame data and venue point capacities');
+  }
+  head('Not yet designed (enter quantities)');
+  item('subs', 'Subwoofers', null, S.sub, 'Phase 3');
+  item('ff', 'Front fills', null, S.fill, 'Phase 3');
+  item('dly', 'Delays and out fills', null, S.fill, 'Phase 3');
+  if (ch && ch.cab.power === 'self-powered') item('amp', 'External amplifiers', arrs.map(() => 0), 0, 'Self-powered system: no external amplifiers');
+  else item('amp', 'Amplified controllers', null, S.amp, 'Phase 4' + (ch && ch.cab.driveCapacity ? ' · ' + ch.cab.driveCapacity : ''));
+  return { per, rows };
+}
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+/* Minimal "stored" ZIP writer (no compression), as in TD LED. Returns bytes. */
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  for (const [name, str] of files) {
+    const nb = enc.encode(name), data = enc.encode(str), crc = crc32(data), h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nb.length, true);
+    parts.push(new Uint8Array(h.buffer), nb, data);
+    const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+    c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, nb.length, true); c.setUint32(42, off, true); cen.push(new Uint8Array(c.buffer), nb); off += 30 + nb.length + data.length;
+  }
+  const csz = cen.reduce((a, b) => a + b.length, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csz, true); e.setUint32(16, off, true);
+  const all = [...parts, ...cen, new Uint8Array(e.buffer)], out = new Uint8Array(all.reduce((a, b) => a + b.length, 0)); let o = 0; for (const b of all) { out.set(b, o); o += b.length; }
+  return out;
+}
+const xe = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+const colL = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+function equipmentXlsx(p, R, today) {
+  const { per, rows: ER } = equipmentRows(p, R), m = p.meta || {};
+  const nW = per.length, cN = 1 + nW, cS = cN + 1, cO = cN + 2, cE = cN + 3, cX = cN + 4, cT = cN + 5, LC = colL(cT), L = colL;
+  const rows = [], merges = []; let r = 0;
+  const cell = (c, v, st, f) => { const ref = colL(c) + (r + 1); if (f) return `<c r="${ref}" s="${st}"><f>${xe(f)}</f>${v === '' || v == null ? '' : `<v>${v}</v>`}</c>`;
+    if (v === '' || v == null) return st ? `<c r="${ref}" s="${st}"/>` : ''; return typeof v === 'number' ? `<c r="${ref}" s="${st}"><v>${v}</v></c>` : `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`; };
+  const row = (cells, ht) => { rows.push(`<row r="${r + 1}"${ht ? ` ht="${ht}" customHeight="1"` : ''}>${cells.join('')}</row>`); r++; };
+  row([cell(0, 'Audio Equipment List', 1)], 26); merges.push(`A1:${LC}1`);
+  const meta = [['Project', m.project || ''], ['Venue / room', [m.venue, m.room].filter(Boolean).join(' / ')], ['Date', m.date || today || ''], ['Systems', per.map(x => x.name).join(', ')], ['Prepared by', m.td || 'John Morgan, Senior Technical Director']];
+  for (const [k, v] of meta) row([cell(0, k, 9), cell(1, v, 10)]);
+  row([cell(0, 'System columns show the count for each system; Need is the total of all systems. Blue cells are inputs: change Spare % or enter the ERF quantity and the order and short/over update. "Enter" rows are not calculated yet.', 7)]); merges.push(`A${r}:${LC}${r}`);
+  row([]); const hdr = r + 1; row(['Item', ...per.map(x => x.name), 'Need (total)', 'Spare %', 'Order', 'On ERF', 'Short / over', 'Note'].map((h, i) => cell(i, h, 2)), 32);
+  for (const it of ER) {
+    if (it.head) { row([cell(0, it.head, 3), ...Array.from({ length: cT }, (_, c) => cell(c + 1, '', 3))]); continue; }
+    const n_ = r + 1, calc = !!it.counts;
+    const wc = per.map((x, j) => cell(1 + j, calc && it.counts[j] ? it.counts[j] : '', 12));
+    const needF = calc && nW ? `SUM(${L(1)}${n_}:${L(nW)}${n_})` : null;
+    row([cell(0, it.item, 0), ...wc, calc ? cell(cN, it.need, 4, needF) : cell(cN, 'Enter', 11), cell(cS, it.spare, 6),
+      cell(cO, calc ? it.order : '', 5, `IF(ISNUMBER(${L(cN)}${n_}),ROUNDUP(${L(cN)}${n_}*(1+${L(cS)}${n_}/100),0),"")`), cell(cE, it.have === null ? '' : it.have, 6),
+      cell(cX, it.diff === null ? '' : it.diff, 8, `IF(AND(ISNUMBER(${L(cE)}${n_}),ISNUMBER(${L(cO)}${n_})),${L(cE)}${n_}-${L(cO)}${n_},"")`), cell(cT, it.note, 7)]);
+  }
+  const last = r;
+  const cols = [46, ...per.map(() => 12), 11, 9, 9, 9, 12, 60].map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
+<sheetViews><sheetView workbookViewId="0"><pane ySplit="${hdr}" topLeftCell="A${hdr + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>
+<cols>${cols}</cols><sheetData>${rows.join('')}</sheetData><autoFilter ref="A${hdr}:${LC}${last}"/><mergeCells count="${merges.length}">${merges.map(x => `<mergeCell ref="${x}"/>`).join('')}</mergeCells>
+<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>
+<headerFooter><oddFooter>&amp;L${xe(m.project || '')}&amp;CPrepared by ${xe(m.td || 'John Morgan')}&amp;RPage &amp;P of &amp;N</oddFooter></headerFooter></worksheet>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="+#,##0;[Red]-#,##0;0"/></numFmts>
+<fonts count="7"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="16"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>
+<font><b/><sz val="10"/><name val="Arial"/></font><font><sz val="10"/><color rgb="FF0000FF"/><name val="Arial"/></font><font><i/><sz val="9"/><color rgb="FF6B7079"/><name val="Arial"/></font><font><sz val="10"/><color rgb="FF6B7079"/><name val="Arial"/></font></fonts>
+<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF16171A"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFE9EBEF"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF6CC"/></patternFill></fill></fills>
+<borders count="2"><border/><border><bottom style="thin"><color rgb="FFD3D6DC"/></bottom></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="13"><xf numFmtId="0" fontId="0" fillId="0" borderId="1" applyBorder="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="2" fillId="2" borderId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="3" fillId="3" borderId="0" applyFont="1" applyFill="1"/>
+<xf numFmtId="3" fontId="0" fillId="0" borderId="1" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="3" fontId="3" fillId="0" borderId="1" applyNumberFormat="1" applyFont="1" applyBorder="1"/>
+<xf numFmtId="3" fontId="4" fillId="4" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="5" fillId="0" borderId="1" applyFont="1" applyBorder="1"/>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="1" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="0" fontId="6" fillId="0" borderId="0" applyFont="1"/><xf numFmtId="0" fontId="3" fillId="0" borderId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="4" fillId="4" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="1" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const files = [['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`],
+    ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`],
+    ['docProps/core.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${xe((m.project || 'Audio') + ' - Audio Equipment List')}</dc:title><dc:creator>${xe(m.td || 'John Morgan')}</dc:creator></cp:coreProperties>`],
+    ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Equipment List" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'Equipment List'!$A$${hdr}:$${LC}$${last}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">'Equipment List'!$${hdr}:$${hdr}</definedName></definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
+    ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml', styles], ['xl/worksheets/sheet1.xml', sheet]];
+  return { bytes: zipStore(files), hdr, per, rows: ER, cols: { need: cN, spare: cS, order: cO, erf: cE, diff: cX, note: cT } };
+}
+
 /* ---------- Demo project ---------- */
 function demoProject() {
   const f = v => v * FT;
@@ -769,11 +871,18 @@ function tests() {
   ok('Repair fills missing zone, object and design defaults', fixed > 10 && oz.type === 'theater' && isNum(oz.w) && broken.room.objects[5].type === 'scenic' && isNum(broken.room.objects[5].zt) && broken.design.config === 'LR' && repairProject(broken) === 0);
   const nm = demoProject(); nm.design.overrides.L = { name: 'Front Fill' }; const RN = compute(nm);
   ok('System name override is used; default names are Main Left / Main Right', RN.chosen.arrays[0].name === 'Front Fill' && RN.chosen.arrays[1].name === 'Main Right');
+  const ep = demoProject(); ep.design.config = 'LCR'; ep.design.overrides.C = { name: 'Front Fill' }; ep.equip = { spare: {}, have: {} };
+  const ER = compute(ep), eq = equipmentRows(ep, ER), mr = eq.rows.find(x => x.key && x.key.startsWith('main:'));
+  ok('Equipment list: one column per system, Need = total, Order with spare %', eq.per.map(x => x.name).join() === 'Main Left,Front Fill,Main Right' && mr.need === sum(mr.counts) && mr.order === mr.need);
+  ep.equip.spare[mr.key] = 10; ep.equip.have[mr.key] = 20; const mr2 = equipmentRows(ep, ER).rows.find(x => x.key === mr.key);
+  ok('Spare % and On ERF give Order and Short / over', mr2.order === Math.ceil(mr2.need * 1.1) && mr2.diff === 20 - mr2.order);
+  const xb = equipmentXlsx(ep, ER, '2026-11-30').bytes;
+  ok('Excel file is a ZIP with the sheet inside', xb[0] === 0x50 && xb[1] === 0x4b && xb.length > 3000);
   ok('No data values on missing-data records', defaultLibrary().filter(r => r.verification === 'missing').every(r => FIELDS.every(f => r[f] === null)));
   return T;
 }
 
-const TD = { SYSTEM_NAMES, blankZone, blankObject, repairProject, LIB_VERSION, upgradeLibrary, FT, LB, BANDS, units, speedOfSound, MATERIALS, PROFILES, SEATING, FIELDS, GEOMETRY_FIELDS, defaultMaterials, defaultLibrary, rec, missingFor, usableLineArray, roomGeo, zoneCapacity, zoneRows, samplePoints, reverb, arrayGeom, quantSplay, solveArray, inWedge, hdist, splAt, vertCovered, boxXYZ, arrayLayout, designMains, compute, demoProject, libToCSV, csvToLib, tests, uid, isNum, deg, rad, wrap180, clamp };
+const TD = { equipmentRows, equipmentXlsx, colL, SYSTEM_NAMES, blankZone, blankObject, repairProject, LIB_VERSION, upgradeLibrary, FT, LB, BANDS, units, speedOfSound, MATERIALS, PROFILES, SEATING, FIELDS, GEOMETRY_FIELDS, defaultMaterials, defaultLibrary, rec, missingFor, usableLineArray, roomGeo, zoneCapacity, zoneRows, samplePoints, reverb, arrayGeom, quantSplay, solveArray, inWedge, hdist, splAt, vertCovered, boxXYZ, arrayLayout, designMains, compute, demoProject, libToCSV, csvToLib, tests, uid, isNum, deg, rad, wrap180, clamp };
 root.TD = TD;
 if (typeof module !== 'undefined') module.exports = TD;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -783,7 +892,7 @@ if (typeof module !== 'undefined') module.exports = TD;
 const { units: Un, isNum, FT } = TD;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const APP_VERSION = '1.07';
+const APP_VERSION = '1.08';
 let installEvt = null, swUpdate = null;
 const KEY = 'tdad.projects.v1', CUR = 'tdad.current.v1', DELK = 'tdad.deleted.v1';
 
@@ -811,6 +920,7 @@ function migrate(p) {
   for (const k of ['meta', 'settings', 'room', 'audience', 'env', 'profile', 'design']) p[k] = Object.assign({}, d[k], p[k] || {});
   p.settings.spares = Object.assign({}, d.settings.spares, p.settings.spares || {});
   p.design.overrides = p.design.overrides || {};
+  p.equip = Object.assign({ spare: {}, have: {} }, p.equip || {});
   p.materials = p.materials || d.materials; p.library = p.library || d.library;
   // Older saved items missing defaults (type, spacing, flags...) are completed.
   TD.repairProject(p);
@@ -1184,12 +1294,20 @@ VIEWS.rigging = () => {
   ${planned(4, ['Fly frame and accessory database', 'Suspended cable and chain weights', 'Motor planning by hoist class', 'Per-point load distribution', 'Clearance and venue approval tracking'], ['Fly frame weights and mechanical limits per manufacturer', 'Venue point capacities'])}`;
 };
 VIEWS.inventory = () => {
-  const rows = R.inv;
-  return `<h2>Equipment Inventory</h2><p class="sub">Equipment required to execute the design. No pricing, stock or availability limits. Currently mains only.</p>
-  <div class="panel scroll"><table><thead><tr><th>Category</th><th>Item</th><th class="n">Qty</th><th class="n">Spare</th><th class="n">Total</th><th class="n">Unit wt</th><th class="n">Total wt</th><th>Data</th></tr></thead><tbody>
-  ${rows.map(r => `<tr><td>${esc(r.cat)}</td><td>${esc(r.item)}</td><td class="n">${r.qty}</td><td class="n">${r.spare}</td><td class="n">${r.qty + r.spare}</td><td class="n">${fW(r.unitWt)}</td><td class="n">${isNum(r.unitWt) ? fW(r.unitWt * (r.qty + r.spare)) : '—'}</td><td>${verTag(r.status)}</td></tr>`).join('') || '<tr><td colspan="8">No equipment yet.</td></tr>'}
-  </tbody></table>${F('Main loudspeaker spare %', 'settings.spares.main', 'num', { u: '%' })}</div>
-  ${planned(5, ['Subwoofers, fills, delays', 'Amplifiers and racks', 'Processing, network, fiber', 'Rigging accessories and hoists', 'Cables and multicables', 'Road cases, dollies and covers', 'Grouping by department, location, array, rack, cable and case type'], ['Case data (dimensions, weights, cabinets per case)', 'Accessory part numbers'])}`;
+  const { per, rows } = TD.equipmentRows(P, R), nC = per.length;
+  const cell = v => isNum(v) ? v.toLocaleString() : '';
+  return `<h2>Equipment Inventory</h2><p class="sub">Equipment required to execute the design: one column per system, then the total, spares, order, ERF quantity and short/over. No pricing, stock or availability limits.</p>
+  <div class="panel"><div class="actions">${canDownload ? '<button class="pri" data-a="dlxlsx">Download Excel equipment list</button>' : '<span class="sub" style="margin:0">Open the app on its own page (or the installed app) to download the Excel file.</span>'}</div>
+  <div class="scroll"><table class="eqt"><thead><tr><th>Item</th>${per.map(x => `<th class="n">${esc(x.name)}</th>`).join('')}<th class="n">Need (total)</th><th class="n">Spare %</th><th class="n">Order</th><th class="n">On ERF</th><th class="n">Short / over</th><th>Note</th></tr></thead><tbody>
+  ${rows.map(it => it.head ? `<tr class="eqh"><td colspan="${nC + 7}">${esc(it.head)}</td></tr>` : `<tr><td>${esc(it.item)}</td>${per.map((x, j) => `<td class="n">${it.counts ? cell(it.counts[j]) : ''}</td>`).join('')}
+    <td class="n"><b>${it.counts ? cell(it.need) : '<span class="sub">enter</span>'}</b></td>
+    <td class="n" style="min-width:84px">${it.key && it.key !== 'none' ? F('', `equip.spare.${it.key}`, 'num', { value: it.spare }) : ''}</td>
+    <td class="n">${cell(it.order)}</td>
+    <td class="n" style="min-width:84px">${it.key && it.key !== 'none' ? F('', `equip.have.${it.key}`, 'num', { value: it.have }) : ''}</td>
+    <td class="n" style="color:${isNum(it.diff) ? (it.diff < 0 ? 'var(--crit)' : 'var(--ok)') : 'inherit'}">${isNum(it.diff) ? (it.diff > 0 ? '+' : '') + it.diff : ''}</td><td><small>${esc(it.note)}</small></td></tr>`).join('')}
+  </tbody></table></div>
+  <p class="note info">Need (total) is the sum of the system columns. Order = Need plus Spare %, rounded up. Short / over = On ERF minus Order (red = short). The Excel file has the same columns with live formulas.</p></div>
+  ${planned(5, ['Subwoofers, fills, delays from their designers', 'Amplifiers and racks', 'Processing, network, fiber', 'Rigging accessories and hoists', 'Cables and multicables', 'Road cases, dollies and covers', 'Grouping by department, location, array, rack, cable and case type'], ['Case data (dimensions, weights, cabinets per case)', 'Accessory part numbers'])}`;
 };
 function planned(ph, feats, data) { return `<div class="planned"><h3>Planned — Phase ${ph}</h3><b style="font-size:12px">Features</b><ul>${feats.map(f => `<li>${esc(f)}</li>`).join('')}</ul>${data ? `<b style="font-size:12px">Manufacturer / venue data required</b><ul>${data.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}</div>`; }
 function gapPreview() {
@@ -1211,7 +1329,7 @@ VIEWS.compare = () => {
   ${[['Data status', e => verTag(e.cab.verification)], ['Main arrays', e => e.arrays.filter(a => a.sol).length], ['Cabinets per array', e => e.arrays.filter(a => a.sol).map(a => a.sol.n).join(' / ')], ['Total main cabinets', e => e.totalCab], ['Geometric coverage', e => e.covPct.toFixed(0) + '%'], ['Est. level range (dB)', e => isNum(e.splMin) ? e.splMin.toFixed(0) + '–' + e.splMax.toFixed(0) : '—'], ['Min far-seat headroom', e => { const h = Math.min(...e.arrays.filter(a => isNum(a.farSpl)).map(a => a.farSpl - e.need)); return isFinite(h) ? h.toFixed(0) + ' dB' : '—'; }], ['Suspended weight (cab.)', e => fW(e.weight)], ['Bottom trim', e => e.arrays.filter(a => a.sol).map(a => fL(a.sol.bottom)).join(' / ')], ['Meets constraints', e => e.meets ? 'Yes' : 'No'], ['Subs / fills / delays', () => 'Phase 3'], ['Amps / power / truck', () => 'Phase 4–5']].map(([k, fn]) => `<tr><td>${k}</td>${E.map(e => `<td class="n">${fn(e)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : 'No cabinets with sufficient data.'}</div>`;
 };
 VIEWS.reports = () => `<h2>Reports and Export</h2><p class="sub">${canDownload ? 'File and copy exports.' : 'Copy-based exports (this page cannot start file downloads).'} PDF, Excel, PNG/SVG and DXF reports are planned for Phase 6.</p>
-  <div class="panel"><h3>Validation handoff</h3><p class="sub">Room geometry, audience coordinates, proposed speaker positions, trims and configurations for entry into Soundvision, JBL Line Array Calculator or MAPP 3D. No direct integration is claimed.</p><div class="actions">${dlBtn('dlhandoff', 'Download handoff JSON')}${dlBtn('dlsummary', 'Download text summary')}<button data-a="handoff">Copy handoff JSON</button><button data-a="summary">Copy text summary</button><button data-a="export">Project JSON</button></div></div>
+  <div class="panel"><h3>Validation handoff</h3><p class="sub">Room geometry, audience coordinates, proposed speaker positions, trims and configurations for entry into Soundvision, JBL Line Array Calculator or MAPP 3D. No direct integration is claimed.</p><div class="actions">${dlBtn('dlxlsx', 'Download Excel equipment list')}${dlBtn('dlhandoff', 'Download handoff JSON')}${dlBtn('dlsummary', 'Download text summary')}<button data-a="handoff">Copy handoff JSON</button><button data-a="summary">Copy text summary</button><button data-a="export">Project JSON</button></div></div>
   ${planned(6, ['Executive summary, design report, schedules, pull sheet, truck manifest, validation checklist', 'PDF, CSV, Excel, PNG, SVG, DXF exports'], null)}`;
 VIEWS.settings = () => {
   const s = P.settings, T = ui.tests;
@@ -1411,6 +1529,7 @@ document.addEventListener('pointerup', () => {
 const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 const canDownload = !inFrame;
 const fname = ext => (P.meta.project || 'project').replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '_') + '_Rev' + (P.meta.rev || '') + ext;
+function downloadBlob(name, blob) { const u = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = u; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); toast('Saved ' + name); }
 function download(name, text, mime) { const u = URL.createObjectURL(new Blob([text], { type: mime })); const l = document.createElement('a'); l.href = u; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); toast('Saved ' + name); }
 const dlBtn = (a, l) => canDownload ? `<button class="pri" data-a="${a}">${l}</button>` : '';
 function modal(html) { $('#modal .box').innerHTML = html; $('#modal').classList.add('on'); }
@@ -1472,6 +1591,7 @@ document.addEventListener('click', e => {
     clrov: () => { const o = P.design.overrides[b.dataset.id], nm = o && o.name; if (nm) P.design.overrides[b.dataset.id] = { name: nm }; else delete P.design.overrides[b.dataset.id]; commit(); },
     tests: () => { ui.tests = TD.tests(); render(); },
     handoff: () => copy(handoff(), 'Handoff JSON'), summary: () => copy(summaryText(), 'Summary'),
+    dlxlsx: () => { const x = TD.equipmentXlsx(P, R, new Date().toISOString().slice(0, 10)); downloadBlob(fname(' - Audio Equipment List.xlsx').replace('_Rev', ' Rev ').replace(/_/g, ' '), new Blob([x.bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); },
     dlproj: () => download(fname('.tdaudio.json'), JSON.stringify(P, null, 1), 'application/json'),
     dllibjson: () => download('TD_Audio_Library.json', JSON.stringify(P.library, null, 1), 'application/json'),
     dllibcsv: () => download('TD_Audio_Library.csv', TD.libToCSV(P.library), 'text/csv'),
@@ -1490,7 +1610,7 @@ document.addEventListener('click', e => {
       else { P = blankProject(); commit(); }
       SYNC.changed(); toast('Project deleted');
     },
-    tdSync: () => { if (SYNC.canLink) SYNC.now(true); else { if (ui.view !== 'dashboard') location.hash = 'dashboard'; setTimeout(() => { const c = $('#syncCard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80); } },
+    tdSync: () => { if (SYNC.canLink) SYNC.now(true); else { if (ui.view !== 'dashboard') location.hash = 'dashboard'; setTimeout(() => { const c = $('#syncCard'), t = $('#top'); if (c) window.scrollTo({ top: c.getBoundingClientRect().top + scrollY - (t && getComputedStyle(t).position === 'sticky' ? t.getBoundingClientRect().height : 0) - 8, behavior: 'smooth' }); }, 80); } },  // stop below the pinned top bar (laptop); on a phone the bar is not pinned
     syNow: () => SYNC.now(true), syNew: () => SYNC.link(true), syPick: () => SYNC.link(false), syOff: () => SYNC.unlink(),
     syOpen: () => { const f = $('#syFile'); if (f) f.click(); }, sySave: () => SYNC.saveByHand(),
     close: closeModal

@@ -35,6 +35,12 @@ After you have opened it online once, it works with no internet. It opens in its
 - Forms are laid out in rows: related inputs sit on one row and each new group starts a new row.
 - A new zone or room object always gets all its default settings, and older saved items that are missing some are completed when the project opens (without changing its date).
 
+## Equipment list and Excel (v1.08)
+
+**Equipment Inventory** shows one count column per system (named after it, e.g. Main Left, Center, Main Right), then **Need (total)**, **Spare %**, **Order**, **On ERF**, **Short / over** and **Note** — the same layout as the TD LED equipment list. Type the spare percentage or the ERF quantity in the table; Order and Short / over update. Rows the app does not calculate yet (subwoofers, fills, delays, amplifiers, motors) say "enter".
+
+**Download Excel equipment list** (Equipment Inventory or Reports and Export) saves `<project> Rev <rev> - Audio Equipment List.xlsx`. In Excel, Need is a SUM formula across the system columns, and Order and Short / over are formulas too, so changing a blue input cell updates the sheet.
+
 ## Speaker library data (v1.02–v1.04)
 
 L-Acoustics records now come from official documents the owner supplied. Each record shows its source document and revision.

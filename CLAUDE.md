@@ -18,8 +18,11 @@ The owner is **not a programmer**. For every change:
 ## Files
 
 - `index.html` – the whole app (HTML, CSS and JavaScript in one file). `const APP_VERSION` is shown in the header.
-- `sw.js` – service worker (offline support). Its `VERSION` (`tdaudio-X.YY`) must always equal `APP_VERSION`.
-- `manifest.webmanifest`, `favicon.ico` and `icons/` – make the app installable. Icons come from the owner's gold "TD AUDIO" logo.
+- `sw.js` – service worker (offline support), same method as TD LED Wall Designer: pages network-first with a 3-second
+  timeout, everything else cache-first. Its `VERSION` (`X.YY`) must always equal `APP_VERSION`; every new file goes in `PRECACHE`.
+- `manifest.webmanifest`, `favicon.ico` and `icons/` (192, 512, maskable 512, 180 Apple touch, 16 and 32 favicons) – make the app
+  installable. Icons come from the owner's gold "TD AUDIO" logo; the top-bar logo (`.tlogo`) is embedded as a data URI.
+- **System fonts only**, no web fonts and no outside requests (fully offline).
 - `README.md` – user-facing documentation.
 - No build step, no package manager. **Relative paths only** (the site lives in a sub-folder).
 

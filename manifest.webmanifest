@@ -1,9 +1,9 @@
 {
+  "id": "./",
   "name": "TD Audio Designer",
   "short_name": "TD Audio",
-  "description": "Preliminary loudspeaker system design and production planning for Technical Directors.",
-  "id": "./",
-  "start_url": "./",
+  "description": "Preliminary loudspeaker system design for corporate events: room, audience, acoustics, speaker library, main arrays, coverage and equipment list. Works offline.",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",

@@ -9,7 +9,7 @@ Preliminary loudspeaker system design and production planning for Technical Dire
 | `index.html` | The whole app (interface, calculations, speaker library) |
 | `manifest.webmanifest` | App name and icons, so it can be installed |
 | `sw.js` | Service worker: stores the app on the device for offline use |
-| `favicon.ico` | Browser tab icon |
+| `favicon.ico` | Browser tab icon (plus 16 and 32 px PNG versions in `icons/`) |
 | `icons/` | App icons: 192 and 512 px, Android maskable 512 px, 180 px Apple Touch Icon, 32 px favicon |
 
 ## Publish on GitHub Pages
@@ -20,13 +20,13 @@ Preliminary loudspeaker system design and production planning for Technical Dire
 
 Offline mode needs HTTPS, which GitHub Pages provides. Opening `index.html` straight from disk still works online, but it won't install or cache.
 
-## Install
+## Install it as an app
 
-- **Chrome or Edge on a laptop:** open the site and click **Install app** in the app's top bar, or use the install icon in the address bar.
-- **iPhone or iPad (Safari):** Share → **Add to Home Screen**.
-- **Android (Chrome):** menu → **Install app**.
+- **iPhone / iPad (Safari):** open the site, tap **Share**, then **Add to Home Screen**.
+- **Android (Chrome):** open the site, tap **⋮**, then **Install app** (or **Add to Home screen**).
+- **Laptop (Chrome or Edge):** click **Install app** in the app's top bar, or the **install** icon at the right end of the address bar, or **⋮ → Cast, save and share → Install page as app**.
 
-Open it once while online. After that it runs with no connection. The top bar shows **Offline** when there's no network.
+After you have opened it online once, it works with no internet. It opens in its own window with the gold TD AUDIO icon and is called **TD Audio** on the home screen. It uses the device's own fonts, so nothing has to download.
 
 ## Speaker library data (v1.02–v1.04)
 
@@ -74,7 +74,7 @@ All your projects live in **one sync file, `TD-Audio-Sync.json`**, kept in a clo
 
 ## Updating
 
-Replace the files in the repo with a new build. When the app next opens online it shows **Update ready — reload**. Saved projects are not affected.
+Replace the files in the repo with a new build. Each time the app opens online it checks for a newer version (it waits at most 3 seconds, then uses the saved copy). When a new version has arrived, the top bar shows **Update ready — reload**; tap it to switch. Saved projects are not affected. The version number is shown next to the app name.
 
 ## Important
 

@@ -1,6 +1,6 @@
 // TD Audio Designer service worker (same method as TD LED Wall Designer).
 // VERSION must always match APP_VERSION in index.html.
-const VERSION = '1.08';
+const VERSION = '1.09';
 const CACHE = 'tdaudiodesigner-' + VERSION;
 const PAGE_TIMEOUT_MS = 3000;
 

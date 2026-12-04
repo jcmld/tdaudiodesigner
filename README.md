@@ -26,7 +26,7 @@ Offline mode needs HTTPS, which GitHub Pages provides. Opening `index.html` stra
 - **Android (Chrome):** open the site, tap **⋮**, then **Install app** (or **Add to Home screen**).
 - **Laptop (Chrome or Edge):** click **Install app** in the app's top bar, or the **install** icon at the right end of the address bar, or **⋮ → Cast, save and share → Install page as app**.
 
-After you have opened it online once, it works with no internet. It opens in its own window with the gold TD AUDIO icon and is called **TD Audio** on the home screen. It uses the device's own fonts, so nothing has to download.
+After you have opened it online once, it works with no internet. It opens in its own window with the gold TD AUDIO icon (new design in v1.09: small "TD" over the flown speakers, large "AUDIO" underneath) and is called **TD Audio** on the home screen. If an installed copy still shows the old icon after updating, remove it from the home screen and add it again — phones keep the icon from the day it was installed. It uses the device's own fonts, so nothing has to download.
 
 ## Projects and system names (v1.07)
 
